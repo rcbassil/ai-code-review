@@ -27,7 +27,7 @@ jobs:
         uses: ./
         with:
           repo-root: .
-          model: ${{ vars.AI_REVIEW_MODEL || 'anthropic/claude-sonnet-4-5' }}
+          model: ${{ vars.AI_REVIEW_MODEL || 'anthropic/claude-sonnet-5-5' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}

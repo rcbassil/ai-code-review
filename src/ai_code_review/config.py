@@ -16,7 +16,7 @@ from ai_code_review.models.findings import Severity
 class AgentModelsConfig(BaseModel):
     """Per-agent LiteLLM model routing configuration."""
 
-    default: str = "anthropic/claude-sonnet-4-5"
+    default: str = "anthropic/claude-sonnet-5-5"
     logic: str | None = None
     performance: str | None = None
     security: str | None = None

@@ -7,9 +7,9 @@ inputs:
     required: false
     default: .
   model:
-    description: Default LiteLLM model string (e.g. anthropic/claude-sonnet-4-5, openai/gpt-4.1).
+    description: Default LiteLLM model string (e.g. anthropic/claude-sonnet-5-5, openai/gpt-4.1).
     required: false
-    default: anthropic/claude-sonnet-4-5
+    default: anthropic/claude-sonnet-5-5
   config:
     description: Optional path to a YAML configuration file.
     required: false

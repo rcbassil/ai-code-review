@@ -2,10 +2,10 @@
 # Route each agent to any LiteLLM-supported provider/model.
 
 models:
-  default: anthropic/claude-sonnet-4-5
-  logic: anthropic/claude-sonnet-4-5
+  default: anthropic/claude-sonnet-5-5
+  logic: anthropic/claude-sonnet-5-5
   performance: openai/gpt-4.1
-  security: anthropic/claude-sonnet-4-5
+  security: anthropic/claude-sonnet-5-5
   architectural: google/gemini-2.5-pro
   filter: openai/gpt-4.1-mini
   fallbacks:

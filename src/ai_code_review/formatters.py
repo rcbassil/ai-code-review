@@ -95,3 +95,6 @@ def print_review_report(result: ReviewResult, console: Console | None = None) ->
     )
     for w in ctx.warnings:
         con.print(f"[dim]Warning: {w}[/dim]")
+    for a in m.agents:
+        if a.error:
+            con.print(f"[red]Agent error ({a.agent_name}):[/red] {a.error}")

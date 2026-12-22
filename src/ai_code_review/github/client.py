@@ -142,6 +142,14 @@ def format_metrics_markdown(metrics: ReviewMetrics) -> str:
         for w in ctx.warnings:
             lines.append(f"- {w}")
         lines.append("</details>")
+    agent_errors = [a for a in metrics.agents if a.error]
+    if agent_errors:
+        lines.append("")
+        lines.append("<details><summary>Agent errors</summary>")
+        lines.append("")
+        for a in agent_errors:
+            lines.append(f"- `{a.agent_name}` (`{a.model}`): {a.error}")
+        lines.append("</details>")
     return "\n".join(lines)
 
 

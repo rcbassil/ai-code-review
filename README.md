@@ -89,7 +89,7 @@ uv run ai-review review-local --repo . --diff-file path/to/changes.diff --mock-l
 
 ```bash
 export ANTHROPIC_API_KEY="your-key"
-uv run ai-review review-local --repo . --base main --head HEAD --model anthropic/claude-sonnet-4-5 \
+uv run ai-review review-local --repo . --base main --head HEAD --model anthropic/claude-sonnet-5-5 \
   --output-json review-report.json --output-markdown review-summary.md
 ```
 
@@ -133,7 +133,7 @@ jobs:
       - uses: rcbassil/ai-code-review@main
         with:
           repo-root: .
-          model: ${{ vars.AI_REVIEW_MODEL || 'anthropic/claude-sonnet-4-5' }}
+          model: ${{ vars.AI_REVIEW_MODEL || 'anthropic/claude-sonnet-5-5' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
@@ -162,7 +162,7 @@ Check out the target PR repo into `target/` and `rcbassil/ai-code-review` into `
         uses: ./ai-code-review
         with:
           repo-root: target
-          model: ${{ vars.AI_REVIEW_MODEL || 'anthropic/claude-sonnet-4-5' }}
+          model: ${{ vars.AI_REVIEW_MODEL || 'anthropic/claude-sonnet-5-5' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
