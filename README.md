@@ -153,7 +153,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: rcbassil/ai-code-review@main
+      - uses: rcbassil/ai-code-review@v0.1.0
         with:
           repo-root: .
           model: ${{ vars.AI_REVIEW_MODEL }}
@@ -173,7 +173,7 @@ Model precedence: the `model` input (or `AI_REVIEW_MODEL`), then `models.default
 
 - **Your code leaves your repository.** The diff, related symbol and file names, and static analysis results are sent to the model provider you configure. Check that this is allowed for your code.
 - **You pay for the model calls.** Each run uses your provider key, and large diffs take more calls.
-- **`@main` changes over time.** It runs with your keys, so pin the action to a commit SHA if you want to review updates before taking them.
+- **The action runs with your keys.** The example pins a release tag, so new versions reach you only when you change it. Tags can be moved, so pin a commit SHA if you need a guarantee.
 - **AI reviews miss things and can be wrong.** Treat them as an addition to human review.
 
 ## API keys when sharing this action
