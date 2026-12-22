@@ -40,6 +40,7 @@ class LiteLLMConfig(BaseModel):
     json_repair_attempts: int = Field(default=1, ge=0, le=3)
     drop_params: bool = True
     mock_mode: bool = False
+    max_concurrency: int = Field(default=4, ge=1, le=32)
 
 
 class ContextConfig(BaseModel):
@@ -58,6 +59,7 @@ class ContextConfig(BaseModel):
     max_neighbor_files: int = Field(default=40, ge=0, le=200)
     max_context_chars_per_agent: int = Field(default=28_000, ge=4_000)
     max_ctags_entries: int = Field(default=5_000, ge=100)
+    max_diff_batches: int = Field(default=20, ge=1, le=200)
     ignore_dirs: list[str] = Field(
         default_factory=lambda: [
             ".git",
@@ -101,7 +103,8 @@ class GitHubConfig(BaseModel):
     pr_number: int | None = None
     review_event: Literal["COMMENT", "APPROVE", "REQUEST_CHANGES"] = "COMMENT"
     include_out_of_diff_in_summary: bool = True
-    update_existing_summary: bool = False
+    update_existing_summary: bool = True
+    bot_login: str | None = None
     dry_run: bool = False
     request_timeout_seconds: float = 30.0
 
@@ -149,7 +152,7 @@ def load_config(config_path: str | Path | None = None) -> ReviewConfig:
 
     config = ReviewConfig.model_validate(raw)
 
-    # Apply environment variable overrides when not explicitly set
+    # Environment variables; AI_REVIEW_MODEL, when non-empty, overrides the config file
     if env_model := os.getenv("AI_REVIEW_MODEL"):
         config.models.default = env_model
     if env_api_base := os.getenv("AI_REVIEW_API_BASE"):

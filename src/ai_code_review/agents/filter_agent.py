@@ -65,8 +65,7 @@ def _format_relevant_diff(pr_diff: PullRequestDiff, findings: list[ReviewFinding
             parts.append(
                 f"### `{cf.path}`\n```diff\n{cf.render_patch(include_line_numbers=True)}\n```"
             )
-    text = "\n\n".join(parts)
-    return text[:18_000] if len(text) > 18_000 else text
+    return "\n\n".join(parts)
 
 
 class FilterAgent:
@@ -106,7 +105,7 @@ class FilterAgent:
             return [], 0, 0, metric, [], "No candidate findings required filtering."
 
         if not self.config.enabled:
-            kept = self._apply_thresholds(candidates)
+            kept = self.apply_thresholds(candidates)
             dropped = len(candidates) - len(kept)
             metric = aggregate_agent_metric(
                 agent_name=self.agent_name.value,
@@ -141,7 +140,7 @@ class FilterAgent:
         except Exception as exc:
             # Fail open with deterministic thresholds so a filter error never wipes valid findings
             failed_calls: list[LLMCallMetric] = getattr(exc, "calls", [])
-            kept = self._apply_thresholds(candidates)
+            kept = self.apply_thresholds(candidates)
             dropped = len(candidates) - len(kept)
             wall_ms = (time.perf_counter() - start) * 1000.0
             metric = aggregate_agent_metric(
@@ -206,7 +205,7 @@ class FilterAgent:
                     target.suggested_fix = dec.refined_suggested_fix
 
         survivors = [f for fid, f in by_id.items() if fid not in dropped_ids]
-        final_findings = self._apply_thresholds(survivors)
+        final_findings = self.apply_thresholds(survivors)
         dropped_total = (len(dropped_ids) - merged_count) + (len(survivors) - len(final_findings))
 
         wall_ms = (time.perf_counter() - start) * 1000.0
@@ -227,7 +226,7 @@ class FilterAgent:
             report.overall_summary,
         )
 
-    def _apply_thresholds(self, findings: list[ReviewFinding]) -> list[ReviewFinding]:
+    def apply_thresholds(self, findings: list[ReviewFinding]) -> list[ReviewFinding]:
         min_rank = self.config.min_severity.rank
         filtered = [
             f

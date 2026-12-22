@@ -42,6 +42,12 @@ def _load_github_event_pr() -> tuple[str | None, int | None]:
         return None, None
 
 
+def _report_incomplete(reasons: list[str]) -> None:
+    console.print("[red]Review incomplete:[/red]")
+    for reason in reasons:
+        console.print(f"  - {reason}", markup=False)
+
+
 @app.command("review-local")
 def review_local(
     repo: Annotated[Path, typer.Option("--repo", help="Path to git repository.")] = Path("."),
@@ -81,10 +87,6 @@ def review_local(
         cfg.context.enable_semgrep = False
     if no_ctags:
         cfg.context.enable_ctags = False
-    if no_semgrep:
-        cfg.context.enable_semgrep = False
-    if no_ctags:
-        cfg.context.enable_ctags = False
 
     if diff_file is not None:
         pr_diff = parse_unified_diff(
@@ -116,6 +118,9 @@ def review_local(
     if output_markdown is not None:
         output_markdown.write_text(result.review_payload.body, encoding="utf-8")
         console.print(f"Saved Markdown review to [cyan]{output_markdown}[/cyan]")
+    if result.incomplete:
+        _report_incomplete(result.incomplete_reasons)
+        raise typer.Exit(1)
 
 
 @app.command("review-pr")
@@ -174,12 +179,12 @@ def review_pr(
         )
         raise typer.Exit(2)
 
-    async def _execute() -> None:
+    async def _execute() -> int:
         gh = GitHubClient(cfg.github)
         pr_diff = await gh.fetch_pr_diff(slug, pr_num, ignored_patterns=cfg.ignored_file_patterns)
         if not pr_diff.files:
             console.print("[yellow]PR has no reviewable changed files.[/yellow]")
-            return
+            return 0
 
         pipeline = ReviewPipeline(cfg)
         result = await pipeline.run(repo_root.resolve(), pr_diff)
@@ -197,7 +202,9 @@ def review_pr(
         if post_result.posted:
             console.print(
                 f"[green]Posted GitHub review[/green] "
-                f"({post_result.inline_comments_count} inline comments): {post_result.html_url}"
+                f"({post_result.inline_comments_count} new, "
+                f"{post_result.updated_comments_count} updated inline comments): "
+                f"{post_result.html_url}"
             )
         else:
             console.print(f"[yellow]Review not posted:[/yellow] {post_result.error}")
@@ -212,4 +219,10 @@ def review_pr(
             with Path(step_summary).open("a", encoding="utf-8") as fh:
                 fh.write("\n" + result.review_payload.body + "\n")
 
-    asyncio.run(_execute())
+        if result.incomplete:
+            _report_incomplete(result.incomplete_reasons)
+            return 1
+        return 0 if post_result.posted or cfg.github.dry_run else 1
+
+    if code := asyncio.run(_execute()):
+        raise typer.Exit(code)

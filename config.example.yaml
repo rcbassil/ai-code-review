@@ -19,6 +19,7 @@ litellm:
   json_repair_attempts: 1
   drop_params: true
   mock_mode: false
+  max_concurrency: 4
 
 context:
   enable_semgrep: true
@@ -35,6 +36,7 @@ context:
   expand_neighbor_files: true
   max_neighbor_files: 40
   max_context_chars_per_agent: 28000
+  max_diff_batches: 20
 
 dedupe:
   enabled: true
@@ -49,5 +51,6 @@ filter:
 
 github:
   review_event: COMMENT
+  update_existing_summary: true
   include_out_of_diff_in_summary: true
   dry_run: false

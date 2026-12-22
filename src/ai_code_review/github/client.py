@@ -6,6 +6,7 @@ import httpx
 
 from ai_code_review.config import GitHubConfig
 from ai_code_review.context.diff_parser import parse_file_patch, should_ignore_file
+from ai_code_review.github.sync import finding_marker, is_own, plan_comment_sync
 from ai_code_review.models.diff import ChangedFile, DiffSide, PullRequestDiff
 from ai_code_review.models.findings import ReviewFinding
 from ai_code_review.models.github import (
@@ -159,6 +160,7 @@ def build_review_payload(
     metrics: ReviewMetrics,
     summary_text: str,
     config: GitHubConfig,
+    incomplete_reasons: list[str] | None = None,
 ) -> tuple[ReviewPayload, list[ReviewFinding], list[ReviewFinding]]:
     """Build a GitHub ReviewPayload splitting valid inline findings vs out-of-diff findings."""
     inline_comments: list[InlineCommentPayload] = []
@@ -183,7 +185,7 @@ def build_review_payload(
                 side=side,
                 start_line=start_line,
                 start_side=start_side,
-                body=format_inline_comment_body(finding),
+                body=f"{format_inline_comment_body(finding)}\n{finding_marker(finding)}",
             )
         )
 
@@ -194,10 +196,17 @@ def build_review_payload(
         SUMMARY_MARKER,
         "## AI Code Review",
         "",
+    ]
+    if incomplete_reasons:
+        body_parts.append("> [!WARNING]")
+        body_parts.append("> **This review is incomplete.** Do not treat it as a clean result.")
+        body_parts.extend(f"> - {reason}" for reason in incomplete_reasons)
+        body_parts.append("")
+    body_parts += [
         summary_text.strip() or "Automated multi-agent review complete.",
     ]
 
-    if not findings:
+    if not findings and not incomplete_reasons:
         body_parts.extend(["", "No actionable issues survived deduplication and filtering."])
 
     if out_of_diff and config.include_out_of_diff_in_summary:
@@ -214,7 +223,10 @@ def build_review_payload(
 
     payload = ReviewPayload(
         commit_id=pr_diff.head_sha,
-        event=config.review_event,
+        # An incomplete review must never approve a pull request
+        event="COMMENT"
+        if incomplete_reasons and config.review_event == "APPROVE"
+        else config.review_event,
         body="\n".join(body_parts),
         comments=inline_comments,
     )
@@ -224,8 +236,11 @@ def build_review_payload(
 class GitHubClient:
     """Async GitHub REST API client for reading PR diffs and posting inline reviews."""
 
-    def __init__(self, config: GitHubConfig) -> None:
+    def __init__(
+        self, config: GitHubConfig, transport: httpx.AsyncBaseTransport | None = None
+    ) -> None:
         self.config = config
+        self.transport = transport
         if not config.token and not config.dry_run:
             raise ValueError("GITHUB_TOKEN is required to call the GitHub API.")
 
@@ -289,6 +304,8 @@ class GitHubClient:
                             path=filename,
                             previous_path=item.get("previous_filename"),
                             status=status,  # type: ignore[arg-type]
+                            additions=item.get("additions", 0),
+                            deletions=item.get("deletions", 0),
                             is_binary=item.get("changes", 0) == 0 and not item.get("patch"),
                         )
                     changed_files.append(cf)
@@ -324,26 +341,92 @@ class GitHubClient:
                 error="dry_run enabled; skipped HTTP POST",
             )
 
-        url = f"{self.config.api_url.rstrip('/')}/repos/{repository}/pulls/{pr_number}/reviews"
-        body = payload.model_dump(exclude_none=True)
+        repo_url = f"{self.config.api_url.rstrip('/')}/repos/{repository}"
+        reviews_url = f"{repo_url}/pulls/{pr_number}/reviews"
+        try:
+            async with httpx.AsyncClient(
+                headers=self._headers,
+                timeout=self.config.request_timeout_seconds,
+                transport=self.transport,
+            ) as client:
+                existing_summary = None
+                new_comments = list(payload.comments)
+                updated = 0
 
-        async with httpx.AsyncClient(
-            headers=self._headers,
-            timeout=self.config.request_timeout_seconds,
-        ) as client:
-            resp = await client.post(url, json=body)
-            if resp.status_code >= 400:
-                return PostedReviewResult(
-                    posted=False,
-                    inline_comments_count=0,
-                    summary_only_findings_count=out_of_diff_count,
-                    error=f"GitHub API {resp.status_code}: {resp.text[:500]}",
-                )
-            data = resp.json()
+                if self.config.update_existing_summary:
+                    login = await self._bot_login(client)
+                    reviews = await self._list_all(client, reviews_url)
+                    existing_summary = next(
+                        (
+                            r
+                            for r in reversed(reviews)
+                            if is_own(r, login) and SUMMARY_MARKER in (r.get("body") or "")
+                        ),
+                        None,
+                    )
+                    comments = await self._list_all(client, f"{repo_url}/pulls/{pr_number}/comments")
+                    new_comments, updates = plan_comment_sync(
+                        payload.comments, [c for c in comments if is_own(c, login)]
+                    )
+                    for comment_id, body in updates:
+                        resp = await client.patch(
+                            f"{repo_url}/pulls/comments/{comment_id}", json={"body": body}
+                        )
+                        resp.raise_for_status()
+                        updated += 1
+
+                review = payload.model_copy(update={"comments": new_comments})
+                data: dict = {}
+                if existing_summary is not None:
+                    resp = await client.put(
+                        f"{reviews_url}/{existing_summary['id']}", json={"body": payload.body}
+                    )
+                    resp.raise_for_status()
+                    data = resp.json()
+                    review.body = "New findings since the last run. The summary above is updated."
+
+                # A follow-up review is only needed for new comments or a non-comment verdict
+                if existing_summary is None or new_comments or payload.event != "COMMENT":
+                    resp = await client.post(reviews_url, json=review.model_dump(exclude_none=True))
+                    resp.raise_for_status()
+                    data = data or resp.json()
+        except httpx.HTTPStatusError as exc:
+            error = f"GitHub API {exc.response.status_code}: {exc.response.text[:500]}"
+        except httpx.HTTPError as exc:
+            error = f"GitHub request failed: {exc}"
+        else:
             return PostedReviewResult(
                 posted=True,
                 review_id=data.get("id"),
                 html_url=data.get("html_url"),
-                inline_comments_count=len(payload.comments),
+                inline_comments_count=len(new_comments),
+                updated_comments_count=updated,
                 summary_only_findings_count=out_of_diff_count,
             )
+        return PostedReviewResult(
+            posted=False,
+            inline_comments_count=0,
+            summary_only_findings_count=out_of_diff_count,
+            error=error,
+        )
+
+    async def _bot_login(self, client: httpx.AsyncClient) -> str:
+        """Login that owns this token's reviews (the Actions token cannot call /user)."""
+        if self.config.bot_login:
+            return self.config.bot_login
+        resp = await client.get(f"{self.config.api_url.rstrip('/')}/user")
+        if resp.status_code == 200:
+            return resp.json()["login"]
+        return "github-actions[bot]"
+
+    async def _list_all(self, client: httpx.AsyncClient, url: str) -> list[dict]:
+        items: list[dict] = []
+        page = 1
+        while True:
+            resp = await client.get(url, params={"per_page": 100, "page": page})
+            resp.raise_for_status()
+            batch = resp.json()
+            items.extend(batch)
+            if len(batch) < 100:
+                return items
+            page += 1

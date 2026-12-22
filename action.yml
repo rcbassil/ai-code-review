@@ -7,9 +7,9 @@ inputs:
     required: false
     default: .
   model:
-    description: Default LiteLLM model string (e.g. anthropic/claude-sonnet-5-5, openai/gpt-4.1).
+    description: LiteLLM model string. Overrides models.default from the config file; empty keeps it (built-in default anthropic/claude-sonnet-5-5).
     required: false
-    default: anthropic/claude-sonnet-5-5
+    default: ""
   config:
     description: Optional path to a YAML configuration file.
     required: false
@@ -93,26 +93,34 @@ runs:
         GEMINI_API_KEY: ${{ inputs.gemini-api-key }}
         AI_REVIEW_MODEL: ${{ inputs.model }}
         SEMGREP_SEND_METRICS: "off"
+        INPUT_REPO_ROOT: ${{ inputs.repo-root }}
+        INPUT_OUTPUT_JSON: ${{ inputs.output-json }}
+        INPUT_OUTPUT_MARKDOWN: ${{ inputs.output-markdown }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_DRY_RUN: ${{ inputs.dry-run }}
+        INPUT_MOCK_LLM: ${{ inputs.mock-llm }}
+        INPUT_ENABLE_SEMGREP: ${{ inputs.enable-semgrep }}
+        INPUT_ENABLE_CTAGS: ${{ inputs.enable-ctags }}
       run: |
         set -euo pipefail
         ARGS=(
-          --repo-root "${{ inputs.repo-root }}"
-          --output-json "${{ inputs.output-json }}"
-          --output-markdown "${{ inputs.output-markdown }}"
+          --repo-root "${INPUT_REPO_ROOT}"
+          --output-json "${INPUT_OUTPUT_JSON}"
+          --output-markdown "${INPUT_OUTPUT_MARKDOWN}"
         )
-        if [[ -n "${{ inputs.config }}" ]]; then
-          ARGS+=(--config "${{ inputs.config }}")
+        if [[ -n "${INPUT_CONFIG}" ]]; then
+          ARGS+=(--config "${INPUT_CONFIG}")
         fi
-        if [[ "${{ inputs.dry-run }}" == "true" ]]; then
+        if [[ "${INPUT_DRY_RUN}" == "true" ]]; then
           ARGS+=(--dry-run)
         fi
-        if [[ "${{ inputs.mock-llm }}" == "true" ]]; then
+        if [[ "${INPUT_MOCK_LLM}" == "true" ]]; then
           ARGS+=(--mock-llm)
         fi
-        if [[ "${{ inputs.enable-semgrep }}" != "true" ]]; then
+        if [[ "${INPUT_ENABLE_SEMGREP}" != "true" ]]; then
           ARGS+=(--no-semgrep)
         fi
-        if [[ "${{ inputs.enable-ctags }}" != "true" ]]; then
+        if [[ "${INPUT_ENABLE_CTAGS}" != "true" ]]; then
           ARGS+=(--no-ctags)
         fi
         uv run --no-sync --project "${{ github.action_path }}" ai-review review-pr "${ARGS[@]}"

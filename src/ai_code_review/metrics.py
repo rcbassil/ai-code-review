@@ -46,6 +46,36 @@ def aggregate_agent_metric(
     )
 
 
+def merge_agent_metrics(metrics: list[AgentMetric]) -> AgentMetric:
+    """Combine one agent's per-batch metrics into a single row."""
+    errors = list(dict.fromkeys(m.error for m in metrics if m.error))
+    summed = {
+        name: sum(getattr(m, name) for m in metrics)
+        for name in (
+            "latency_ms",
+            "prompt_tokens",
+            "completion_tokens",
+            "total_tokens",
+            "cached_tokens",
+            "cost_usd",
+            "calls",
+            "retries",
+            "repair_attempts",
+            "findings_produced",
+            "context_chars",
+        )
+    }
+    return metrics[0].model_copy(
+        update={
+            **summed,
+            "latency_ms": round(summed["latency_ms"], 2),
+            "cost_usd": round(summed["cost_usd"], 6),
+            "status": "failed" if errors else "completed",
+            "error": "; ".join(errors) or None,
+        }
+    )
+
+
 def build_review_metrics(
     *,
     run_id: str,
