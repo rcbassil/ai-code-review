@@ -1,0 +1,115 @@
+# ai-code-review
+
+A modular, Python-based multi-agent AI code review component for GitHub pull requests (similar to Claude Code Review), managed with **`uv`**.
+
+## Architecture
+
+```text
+GitHub PR / Local Git Diff
+        │
+        ▼
+┌──────────────────────────────────────────────────────────┐
+│ Context Pipeline                                         │
+│  • Semgrep         (static security & correctness hits)  │
+│  • Tree-sitter     (AST symbols, calls, loops, imports)  │
+│  • Universal Ctags (repo-wide symbol index)              │
+│  • NetworkX        (call graph, blast radius, cycles)    │
+└──────────────────────────┬───────────────────────────────┘
+                           │ tailored context slices
+        ┌──────────────────┼──────────────────┬───────────────────┐
+        ▼                  ▼                  ▼                   ▼
+  Logic Agent      Performance Agent    Security Agent    Architectural Agent
+        └──────────────────┴──────────────────┴───────────────────┘
+                           │ (parallel via asyncio.gather)
+                           ▼
+             Deterministic Deduplication
+                           │ (line range + rule ID + fix + text similarity)
+                           ▼
+                Final Filter & Critic Agent
+                           │ (drop noise, semantic merge, refine fixes)
+                           ▼
+      GitHub PR Inline Comments + Suggestion Blocks + Metrics Dashboard
+```
+
+## Context Sent to Each Agent
+
+Each specialist agent receives a tailored, budgeted context slice built by [`ContextBuilder.slice_for_agent`](src/ai_code_review/context/builder.py) (along with PR title and description capped at `1,500` chars). Per-section truncation caps are derived from `context.max_context_chars_per_agent` (default `28,000` chars):
+
+- **Diff (with line numbers):** `55%`
+- **Semgrep static analysis:** `15%`
+- **Tree-sitter AST context:** `15%`
+- **Universal Ctags index:** `8%`
+- **NetworkX code graph:** `12%`
+
+| Agent | Diff | Semgrep | Tree-sitter AST | Universal Ctags | NetworkX Code Graph |
+| --- | --- | --- | --- | --- | --- |
+| **Logic Agent** (`logic_agent`) | Full numbered diff (up to budget) | **All** findings on changed files (up to 25) | Touched symbols with line spans, `async`, `complexity`, `max_loop_depth`, `AWAIT_IN_LOOP`, and **outgoing `calls`** (up to 12/symbol) | Symbols in changed files (up to 35) | Graph stats, **impacted callers**, **direct/transitive callees**, and **high-risk hotspots** |
+| **Performance Agent** (`performance_agent`) | Full numbered diff (up to budget) | **Filtered to performance keywords** (`perf`, `complexity`, `loop`, `n+1`, `regex`, `redos`, `alloc`) | Touched symbols with loop/async flags plus **`perf cue`** (`loop_depth` and `calls` for symbols with loops or `await`-in-loop) | Symbols in changed files (up to 35) | Graph stats, **impacted callers**, **direct/transitive callees**, and **high-risk hotspots** |
+| **Security Agent** (`security_agent`) | Full numbered diff (up to budget) | **Filtered to security hits** (CWE/OWASP metadata or security keywords; falls back to first 10 findings if none match) | Touched symbols with line spans, flags, and **outgoing `calls`** (up to 12/symbol) | Symbols in changed files (up to 35) | Graph stats, **impacted callers**, and **direct/transitive callees** (no hotspots/cycles/coupling) |
+| **Architectural Agent** (`architectural_agent`) | Full numbered diff (up to budget) | **All** findings on changed files (up to 25) | Touched symbols (no per-symbol `calls` list) **plus file `imports`** for parsed files (changed + 1-hop neighbors, up to 15/file) | Changed-file symbols (up to 40) **plus cross-repo symbols** from other files (up to 40) | Graph stats, **impacted callers**, **high-risk hotspots**, **circular file dependencies**, **file coupling (`fan_in`/`fan_out`)**, and **top PageRank hubs** |
+| **Filter & Critic Agent** (`filter_agent`) | Only diff hunks for files that have candidate findings (capped at `18,000` chars) | Summary count only (`Semgrep hits on PR: N`) | Not sent directly (findings carry their own evidence) | Not sent directly | Summary counts only (graph cycles & impacted callers) + all deduplicated candidate findings with `id`, location, severity, confidence, agents, comment, evidence, and suggested fix |
+
+> **Note:** In `ContextBuilder`, Semgrep runs only on changed files, Tree-sitter runs on changed files + targeted 1-hop neighbors (`expand_neighbor_files`), and Universal Ctags indexes the repository (when installed).
+
+## Key Features
+
+- **4 parallel specialist agents**: Logic, Performance, Security, and Architectural agents run concurrently via `asyncio.gather`.
+- **Balanced accuracy & performance context pipeline**:
+  - Runs **Semgrep**, **Tree-sitter**, and **Universal Ctags** concurrently via a thread pool (`parallelize_analyzers: true`).
+  - Parses **changed files + targeted 1-hop neighbor files** (direct imports + candidate callers found via `rg`/bounded regex scan, capped by `max_neighbor_files`) with **Tree-sitter** so **NetworkX** catches real incoming callers, blast radius, and import cycles without paying the cost of parsing an entire monorepo.
+  - Combines that with **Universal Ctags** for fast repo-wide symbol definitions and **NetworkX** centrality/coupling metrics.
+- **Two-stage deduplication & filtering**:
+  1. Zero-token deterministic deduplication (same file/side, nearby lines, shared Semgrep rule, identical suggested fix, or token/title similarity).
+  2. AI **Filter & Critic Agent** that drops false positives/nitpicks, merges remaining semantic duplicates, validates suggested fixes, and explains each decision.
+- **Pydantic v2 schemas everywhere**: Diff models, context models, findings, filter reports, GitHub payloads, config, and metrics.
+- **LiteLLM routing**: Route all agents (or each agent individually!) to Anthropic, OpenAI, Google Gemini, AWS Bedrock, Azure, Ollama, or any LiteLLM-compatible provider with fallbacks, retries, and JSON schema repair retries.
+- **Inline GitHub comments with suggested fixes**: Validates exact `path`, `line`, `side` (`RIGHT`/`LEFT`), and multi-line ranges against diff hunks; emits native GitHub ````suggestion` blocks; rolls out-of-diff findings into the review summary instead of failing with HTTP 422.
+- **Full metrics & telemetry**: Per-call and per-agent tokens (prompt, completion, cached, reasoning), estimated USD cost (via `litellm.completion_cost`), latency, parallel speedup ratio, retries/errors, context build stats, and findings funnel.
+
+## Prerequisites
+
+- Python `>=3.12` and [`uv`](https://docs.astral.sh/uv/)
+- Optional external analyzers (gracefully skipped with warnings if absent):
+  - **Semgrep**: `brew install semgrep` or `pip install semgrep`
+  - **Universal Ctags**: `brew install universal-ctags` (macOS) or `sudo apt-get install universal-ctags` (Ubuntu). Note that macOS ships BSD `/usr/bin/ctags`, which this tool automatically detects and warns about.
+
+## Quickstart
+
+```bash
+uv sync
+```
+
+### Run locally (no API key required — mock mode)
+
+```bash
+uv run ai-review review-local --repo . --diff-file path/to/changes.diff --mock-llm
+```
+
+### Run locally against a real LLM via LiteLLM
+
+```bash
+export ANTHROPIC_API_KEY="your-key"
+uv run ai-review review-local --repo . --base main --head HEAD --model anthropic/claude-sonnet-4-5 \
+  --output-json review-report.json --output-markdown review-summary.md
+```
+
+### Run against a GitHub PR
+
+```bash
+export GITHUB_TOKEN="ghp_..."
+export ANTHROPIC_API_KEY="your-key"
+uv run ai-review review-pr --repo-slug owner/repo --pr 42 --repo-root . --config config.example.yaml
+```
+
+Add `--dry-run` to preview the generated inline comments and metrics dashboard without posting to GitHub.
+
+### GitHub Actions
+
+A ready-to-use workflow is included at [`.github/workflows/ai-code-review.yml`](.github/workflows/ai-code-review.yml). Configure your provider API key secret (e.g., `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY`).
+
+## Development
+
+```bash
+uv run pytest
+uv run ruff check src tests
+```

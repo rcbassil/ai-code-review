@@ -1,0 +1,28 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local secrets & review artifacts
+.env
+.env.*
+!.env.example
+review-report.json
+review-summary.md
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/

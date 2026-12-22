@@ -1,0 +1,53 @@
+# Example configuration for ai-code-review
+# Route each agent to any LiteLLM-supported provider/model.
+
+models:
+  default: anthropic/claude-sonnet-4-5
+  logic: anthropic/claude-sonnet-4-5
+  performance: openai/gpt-4.1
+  security: anthropic/claude-sonnet-4-5
+  architectural: google/gemini-2.5-pro
+  filter: openai/gpt-4.1-mini
+  fallbacks:
+    - openai/gpt-4.1
+
+litellm:
+  temperature: 0.1
+  max_tokens: 4096
+  timeout_seconds: 90
+  max_retries: 2
+  json_repair_attempts: 1
+  drop_params: true
+  mock_mode: false
+
+context:
+  enable_semgrep: true
+  semgrep_configs:
+    - p/default
+    - p/security-audit
+  semgrep_timeout_seconds: 60
+  enable_tree_sitter: true
+  enable_ctags: true
+  ctags_timeout_seconds: 30
+  enable_graph: true
+  graph_max_hops: 2
+  parallelize_analyzers: true
+  expand_neighbor_files: true
+  max_neighbor_files: 40
+  max_context_chars_per_agent: 28000
+
+dedupe:
+  enabled: true
+  line_tolerance: 3
+  similarity_threshold: 0.45
+
+filter:
+  enabled: true
+  min_severity: low
+  min_confidence: 0.55
+  max_final_findings: 25
+
+github:
+  review_event: COMMENT
+  include_out_of_diff_in_summary: true
+  dry_run: false
