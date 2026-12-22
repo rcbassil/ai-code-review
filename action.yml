@@ -1,4 +1,4 @@
-name: AI Code Review
+name: Graph Aware Code Review
 description: Multi-agent AI code review using Semgrep, Tree-sitter, Universal Ctags, NetworkX, Pydantic, and LiteLLM.
 
 inputs:

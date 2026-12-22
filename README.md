@@ -1,4 +1,4 @@
-# ai-code-review
+# Graph Aware Code Review
 
 A modular, Python-based multi-agent AI code review component for GitHub pull requests (similar to Claude Code Review), managed with **`uv`**.
 
@@ -130,7 +130,7 @@ This repo includes a reusable composite action at [`action.yml`](action.yml) and
 Add this workflow to your repository as `.github/workflows/ai-code-review.yml`:
 
 ```yaml
-name: AI Code Review
+name: Graph Aware Code Review
 
 on:
   pull_request:
