@@ -81,6 +81,10 @@ def review_local(
         cfg.context.enable_semgrep = False
     if no_ctags:
         cfg.context.enable_ctags = False
+    if no_semgrep:
+        cfg.context.enable_semgrep = False
+    if no_ctags:
+        cfg.context.enable_ctags = False
 
     if diff_file is not None:
         pr_diff = parse_unified_diff(
@@ -137,6 +141,8 @@ def review_pr(
     mock_llm: Annotated[
         bool, typer.Option("--mock-llm", help="Run with mock LLM responses (no API calls).")
     ] = False,
+    no_semgrep: Annotated[bool, typer.Option("--no-semgrep", help="Disable Semgrep scan.")] = False,
+    no_ctags: Annotated[bool, typer.Option("--no-ctags", help="Disable Universal Ctags.")] = False,
     output_json: Annotated[
         Path | None, typer.Option("--output-json", help="Write full ReviewResult JSON to path.")
     ] = None,
@@ -153,6 +159,10 @@ def review_pr(
         cfg.github.dry_run = True
     if mock_llm:
         cfg.litellm.mock_mode = True
+    if no_semgrep:
+        cfg.context.enable_semgrep = False
+    if no_ctags:
+        cfg.context.enable_ctags = False
 
     ev_repo, ev_pr = _load_github_event_pr()
     slug = repository or cfg.github.repository or ev_repo

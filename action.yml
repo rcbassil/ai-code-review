@@ -1,0 +1,128 @@
+name: AI Code Review
+description: Multi-agent AI code review using Semgrep, Tree-sitter, Universal Ctags, NetworkX, Pydantic, and LiteLLM.
+
+inputs:
+  repo-root:
+    description: Path to the checked-out PR repository to analyze.
+    required: false
+    default: .
+  model:
+    description: Default LiteLLM model string (e.g. anthropic/claude-sonnet-4-5, openai/gpt-4.1).
+    required: false
+    default: anthropic/claude-sonnet-4-5
+  config:
+    description: Optional path to a YAML configuration file.
+    required: false
+    default: ""
+  github-token:
+    description: GitHub token with pull-requests write permission.
+    required: true
+  anthropic-api-key:
+    description: Anthropic API key (optional, for anthropic/* models).
+    required: false
+    default: ""
+  openai-api-key:
+    description: OpenAI API key (optional, for openai/* models).
+    required: false
+    default: ""
+  gemini-api-key:
+    description: Google Gemini API key (optional, for gemini/* models).
+    required: false
+    default: ""
+  dry-run:
+    description: Skip posting the review to GitHub API when true.
+    required: false
+    default: "false"
+  mock-llm:
+    description: Use deterministic mock LLM responses (no API calls) when true.
+    required: false
+    default: "false"
+  enable-semgrep:
+    description: Run Semgrep static analysis on changed files when true.
+    required: false
+    default: "true"
+  enable-ctags:
+    description: Run Universal Ctags symbol indexing when true.
+    required: false
+    default: "true"
+  output-json:
+    description: Path for the JSON ReviewResult artifact.
+    required: false
+    default: review-report.json
+  output-markdown:
+    description: Path for the Markdown review summary artifact.
+    required: false
+    default: review-summary.md
+
+runs:
+  using: composite
+  steps:
+    - name: Install Universal Ctags
+      if: inputs.enable-ctags == 'true'
+      shell: bash
+      run: |
+        if ! command -v universal-ctags >/dev/null 2>&1 && ! (command -v ctags >/dev/null 2>&1 && ctags --version 2>/dev/null | grep -q "Universal Ctags"); then
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq universal-ctags
+        fi
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: true
+        cache-dependency-glob: "${{ github.action_path }}/uv.lock"
+
+    - name: Install Semgrep
+      if: inputs.enable-semgrep == 'true'
+      shell: bash
+      run: |
+        if ! command -v semgrep >/dev/null 2>&1; then
+          uv tool install semgrep
+        fi
+
+    - name: Sync ai-code-review dependencies
+      shell: bash
+      run: uv sync --frozen --project "${{ github.action_path }}"
+
+    - name: Run multi-agent AI code review
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        OPENAI_API_KEY: ${{ inputs.openai-api-key }}
+        GEMINI_API_KEY: ${{ inputs.gemini-api-key }}
+        AI_REVIEW_MODEL: ${{ inputs.model }}
+        SEMGREP_SEND_METRICS: "off"
+      run: |
+        set -euo pipefail
+        ARGS=(
+          --repo-root "${{ inputs.repo-root }}"
+          --output-json "${{ inputs.output-json }}"
+          --output-markdown "${{ inputs.output-markdown }}"
+        )
+        if [[ -n "${{ inputs.config }}" ]]; then
+          ARGS+=(--config "${{ inputs.config }}")
+        fi
+        if [[ "${{ inputs.dry-run }}" == "true" ]]; then
+          ARGS+=(--dry-run)
+        fi
+        if [[ "${{ inputs.mock-llm }}" == "true" ]]; then
+          ARGS+=(--mock-llm)
+        fi
+        if [[ "${{ inputs.enable-semgrep }}" != "true" ]]; then
+          ARGS+=(--no-semgrep)
+        fi
+        if [[ "${{ inputs.enable-ctags }}" != "true" ]]; then
+          ARGS+=(--no-ctags)
+        fi
+        uv run --no-sync --project "${{ github.action_path }}" ai-review review-pr "${ARGS[@]}"
+
+    - name: Upload review metrics artifact
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ai-code-review-report
+        if-no-files-found: ignore
+        path: |
+          ${{ inputs.output-json }}
+          ${{ inputs.output-markdown }}

@@ -103,9 +103,76 @@ uv run ai-review review-pr --repo-slug owner/repo --pr 42 --repo-root . --config
 
 Add `--dry-run` to preview the generated inline comments and metrics dashboard without posting to GitHub.
 
-### GitHub Actions
+### GitHub Actions (on every PR to `main`)
 
-A ready-to-use workflow is included at [`.github/workflows/ai-code-review.yml`](.github/workflows/ai-code-review.yml). Configure your provider API key secret (e.g., `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY`).
+This repo includes a reusable composite action at [`action.yml`](action.yml) and a workflow at [`.github/workflows/ai-code-review.yml`](.github/workflows/ai-code-review.yml) that runs on every non-draft pull request targeting `main`.
+
+#### Option A: Repo is public (or in the same GitHub Org with Actions access enabled)
+
+```yaml
+name: AI Code Review
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  ai-review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: rcbassil/ai-code-review@main
+        with:
+          repo-root: .
+          model: ${{ vars.AI_REVIEW_MODEL || 'anthropic/claude-sonnet-4-5' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+```
+
+#### Option B: Both repos are private under a personal account
+
+Check out the target PR repo into `target/` and `rcbassil/ai-code-review` into `ai-code-review/` using a read-only token secret (`AI_REVIEW_REPO_TOKEN`), then call `uses: ./ai-code-review` with `repo-root: target`:
+
+```yaml
+      - name: Checkout target PR repository
+        uses: actions/checkout@v4
+        with:
+          path: target
+          fetch-depth: 0
+
+      - name: Checkout ai-code-review action
+        uses: actions/checkout@v4
+        with:
+          repository: rcbassil/ai-code-review
+          path: ai-code-review
+          token: ${{ secrets.AI_REVIEW_REPO_TOKEN }}
+
+      - name: Run AI Code Review
+        uses: ./ai-code-review
+        with:
+          repo-root: target
+          model: ${{ vars.AI_REVIEW_MODEL || 'anthropic/claude-sonnet-4-5' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+```
+
+Required secrets in the target repository (**Settings → Secrets and variables → Actions**):
+- At least one LLM provider key matching your model (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY`).
+- `AI_REVIEW_REPO_TOKEN` (only for Option B while `ai-code-review` is private) — a fine-grained PAT with **Contents: Read** access to `rcbassil/ai-code-review`.
+- Optional variable `AI_REVIEW_MODEL` to override the default model without editing the workflow.
 
 ## Development
 

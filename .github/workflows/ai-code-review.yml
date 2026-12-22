@@ -2,11 +2,16 @@ name: AI Code Review
 
 on:
   pull_request:
+    branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
   pull-requests: write
+
+concurrency:
+  group: ai-code-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   ai-review:
@@ -18,38 +23,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install Universal Ctags and Semgrep
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y universal-ctags
-          pip install --no-cache-dir semgrep
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
+      - name: Run AI Code Review
+        uses: ./
         with:
-          enable-cache: true
-
-      - name: Install ai-code-review dependencies
-        run: uv sync --frozen
-
-      - name: Run multi-agent AI code review
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          AI_REVIEW_MODEL: ${{ vars.AI_REVIEW_MODEL || 'anthropic/claude-sonnet-4-5' }}
-        run: |
-          uv run ai-review review-pr \
-            --repo-root . \
-            --output-json review-report.json \
-            --output-markdown review-summary.md
-
-      - name: Upload review metrics artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ai-code-review-report
-          path: |
-            review-report.json
-            review-summary.md
+          repo-root: .
+          model: ${{ vars.AI_REVIEW_MODEL || 'anthropic/claude-sonnet-4-5' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
