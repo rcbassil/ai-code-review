@@ -70,7 +70,7 @@ runs:
       uses: astral-sh/setup-uv@v5
       with:
         enable-cache: true
-        cache-dependency-glob: "${{ github.action_path }}/uv.lock"
+        cache-dependency-glob: "**/uv.lock"
 
     - name: Install Semgrep
       if: inputs.enable-semgrep == 'true'
