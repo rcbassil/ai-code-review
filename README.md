@@ -73,7 +73,7 @@ Each specialist agent receives a tailored, budgeted context slice built by [`Con
 
 ## Key Features
 
-- **4 parallel specialist agents**: Logic, Performance, Security, and Architectural agents run concurrently via `asyncio.gather`.
+- **4 parallel specialist agents**: Logic, Performance, Security, and Architectural agents run concurrently via `asyncio.gather`, once per diff batch.
 - **Balanced accuracy & performance context pipeline**:
   - Runs **Semgrep**, **Tree-sitter**, and **Universal Ctags** concurrently via a thread pool (`parallelize_analyzers: true`).
   - Parses **changed files + targeted 1-hop neighbor files** (direct imports + candidate callers found via `rg`/bounded regex scan, capped by `max_neighbor_files`) with **Tree-sitter** so **NetworkX** catches real incoming callers, blast radius, and import cycles without paying the cost of parsing an entire monorepo.
@@ -143,7 +143,10 @@ permissions:
 
 jobs:
   ai-review:
-    if: github.event.pull_request.draft == false
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -153,7 +156,7 @@ jobs:
       - uses: rcbassil/ai-code-review@main
         with:
           repo-root: .
-          model: ${{ vars.AI_REVIEW_MODEL || 'anthropic/claude-sonnet-5-5' }}
+          model: ${{ vars.AI_REVIEW_MODEL }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
@@ -182,7 +185,7 @@ Check out the target PR repo into `target/` and `rcbassil/ai-code-review` into `
         uses: ./ai-code-review
         with:
           repo-root: target
-          model: ${{ vars.AI_REVIEW_MODEL || 'anthropic/claude-sonnet-5-5' }}
+          model: ${{ vars.AI_REVIEW_MODEL }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
@@ -193,6 +196,32 @@ Required secrets in the target repository (**Settings → Secrets and variables 
 - At least one LLM provider key matching your model (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY`).
 - `AI_REVIEW_REPO_TOKEN` (only for Option B while `ai-code-review` is private) — a fine-grained PAT with **Contents: Read** access to `rcbassil/ai-code-review`.
 - Optional variable `AI_REVIEW_MODEL` to override the default model without editing the workflow.
+
+Model precedence: the `model` input (or `AI_REVIEW_MODEL`), then `models.default` in your config file, then the built-in default.
+
+## API keys when sharing this action
+
+The action holds no keys. It runs inside the calling repository's workflow and uses only the secrets that workflow passes in, so people who use it pay with their own keys and cannot read yours.
+
+To protect the keys in your own repository:
+
+- Keep the fork check in the job's `if:`. GitHub does not give secrets to `pull_request` runs from forks.
+- Never switch the trigger to `pull_request_target` while checking out and running PR code.
+- Run the reviewer from a trusted ref, not from the PR branch (see [the workflow](.github/workflows/ai-code-review.yml)).
+- Anyone with **write** access can edit a workflow on a branch and read repository secrets. To prevent that, move the keys into an environment with required reviewers and add `environment:` to the job. Availability on private repositories depends on your GitHub plan.
+- Set a spending limit on each provider key.
+
+## Incomplete reviews
+
+The run exits with code `1`, and the review is marked **incomplete**, if any agent fails or part of the diff was not reviewed. It also exits `1` if the review cannot be posted. An incomplete review never approves a pull request.
+
+## Large diffs
+
+The diff is split into batches that fit each agent's budget, and all four specialists review every batch. Cost and run time grow with the number of batches. `context.max_diff_batches` (default `20`) caps it, and anything beyond the cap is listed as not reviewed. `litellm.max_concurrency` (default `4`) limits parallel model calls.
+
+## Reruns
+
+With `github.update_existing_summary` (default `true`), a later run edits the existing summary and matching inline comments, and posts only new findings. Comments for findings that no longer appear are left in place. Comments posted before this feature existed are not recognized and may be posted once more.
 
 ## Development
 

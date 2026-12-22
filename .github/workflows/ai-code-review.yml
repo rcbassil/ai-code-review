@@ -15,19 +15,32 @@ concurrency:
 
 jobs:
   ai-review:
-    if: github.event.pull_request.draft == false
+    # Fork and Dependabot PRs get no secrets, so skip them instead of failing
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout PR head
+      - name: Checkout PR head (analyzed, never executed)
         uses: actions/checkout@v4
         with:
+          path: target
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout the reviewer from the base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: reviewer
+          persist-credentials: false
 
       - name: Run AI Code Review
-        uses: ./
+        uses: ./reviewer
         with:
-          repo-root: .
-          model: ${{ vars.AI_REVIEW_MODEL || 'anthropic/claude-sonnet-5-5' }}
+          repo-root: target
+          model: ${{ vars.AI_REVIEW_MODEL }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}

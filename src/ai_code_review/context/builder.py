@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ai_code_review.config import ContextConfig
+from ai_code_review.context.batcher import format_file_diff, split_diff
 from ai_code_review.context.ctags_runner import run_ctags
 from ai_code_review.context.graph_builder import build_code_graph
 from ai_code_review.context.neighbor_discovery import discover_neighbor_files
@@ -44,13 +45,7 @@ def _truncate(text: str, max_chars: int) -> str:
 
 
 def _format_diff(pr_diff: PullRequestDiff, max_chars: int) -> str:
-    parts: list[str] = []
-    for cf in pr_diff.files:
-        lang = cf.language or ""
-        header = f"### `{cf.path}` ({cf.status}, +{cf.additions}/-{cf.deletions})"
-        patch = cf.render_patch(include_line_numbers=True)
-        parts.append(f"{header}\n```diff\n{patch}\n```" if lang != "binary" else header)
-    return _truncate("\n\n".join(parts), max_chars)
+    return _truncate("\n\n".join(format_file_diff(cf) for cf in pr_diff.files), max_chars)
 
 
 def _format_semgrep(findings: list[SemgrepFinding], filter_mode: str) -> str:
@@ -326,6 +321,16 @@ class ContextBuilder:
         )
         return context, metrics
 
+    @property
+    def _diff_budget(self) -> int:
+        return int(self.config.max_context_chars_per_agent * 0.55)
+
+    def split_into_batches(
+        self, pr_diff: PullRequestDiff
+    ) -> tuple[list[PullRequestDiff], list[str]]:
+        """Split the diff so that no agent prompt silently drops part of it."""
+        return split_diff(pr_diff, self._diff_budget)
+
     def slice_for_agent(
         self,
         agent: AgentName,
@@ -336,7 +341,7 @@ class ContextBuilder:
         budget = self.config.max_context_chars_per_agent
         changed_paths = {f.path.lstrip("./") for f in pr_diff.files}
 
-        diff_md = _format_diff(pr_diff, int(budget * 0.55))
+        diff_md = _format_diff(pr_diff, self._diff_budget)
         sg_mode = (
             "security"
             if agent == AgentName.SECURITY
