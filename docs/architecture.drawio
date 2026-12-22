@@ -1,0 +1,181 @@
+<mxGraphModel dx="1440" dy="980" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="1000" math="0" shadow="0" background="#ffffff" adaptiveColors="none">
+  <root>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
+    <mxCell id="title" value="&lt;b style=&quot;font-size:19px;&quot;&gt;ai-code-review — Multi-Agent AI Code Review Architecture&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#475569;&quot;&gt;GitHub Actions &amp;amp; CLI  •  Semgrep + Tree-sitter + Universal Ctags + NetworkX  •  Pydantic v2  •  LiteLLM  •  uv&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#cbd5e1;strokeWidth=1.5;fontColor=#0f172a;align=center;verticalAlign=middle;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="40" y="20" width="1320" height="58" as="geometry" />
+    </mxCell>
+    <mxCell id="src_gh" value="&lt;b&gt;GitHub PR Event&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;branches: [main] • pull_request&lt;br&gt;ai-review review-pr&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;strokeWidth=1.5;fontColor=#1e3a8a;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="40" y="102" width="265" height="66" as="geometry" />
+    </mxCell>
+    <mxCell id="src_cli" value="&lt;b&gt;Local Git Diff / CLI&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;ai-review review-local&lt;br&gt;--base / --staged / --diff-file / --mock-llm&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;strokeWidth=1.5;fontColor=#1e3a8a;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="695" y="102" width="275" height="66" as="geometry" />
+    </mxCell>
+    <mxCell id="diff_parser" value="&lt;b&gt;Diff Parser &amp;amp; Line Mapper&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;PullRequestDiff (Pydantic)&lt;br&gt;exact LEFT / RIGHT hunk lines&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e0e7ff;strokeColor=#4f46e5;strokeWidth=1.5;fontColor=#312e81;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="365" y="102" width="270" height="66" as="geometry" />
+    </mxCell>
+    <mxCell id="config_box" value="&lt;b&gt;ReviewConfig (YAML / Env)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;per-agent models • token budgets&lt;br&gt;max_neighbor_files • thresholds&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#64748b;strokeWidth=1.5;dashed=1;fontColor=#334155;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="1100" y="102" width="260" height="66" as="geometry" />
+    </mxCell>
+    <mxCell id="grp_ctx" value="1. Context Enrichment Pipeline  (ThreadPoolExecutor  •  parallelize_analyzers=true)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#94a3b8;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontStyle=1;fontSize=12;fontColor=#334155;arcSize=4;" vertex="1" parent="1">
+      <mxGeometry x="40" y="204" width="1320" height="202" as="geometry" />
+    </mxCell>
+    <mxCell id="ctx_semgrep" value="&lt;b&gt;Semgrep&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;Changed files only (JSON)&lt;br&gt;CWE • OWASP • rule_id • fixes&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#d97706;strokeWidth=1.5;fontColor=#78350f;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="75" y="250" width="225" height="80" as="geometry" />
+    </mxCell>
+    <mxCell id="ctx_ts" value="&lt;b&gt;Tree-sitter AST&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;Bundled grammars (zero network)&lt;br&gt;symbols • calls • imports • loops&lt;br&gt;complexity • AWAIT_IN_LOOP&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#16a34a;strokeWidth=1.5;fontColor=#14532d;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="330" y="242" width="255" height="88" as="geometry" />
+    </mxCell>
+    <mxCell id="ctx_neighbors" value="&lt;b&gt;Targeted 1-Hop Neighbor Discovery&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:9px;&quot;&gt;direct imports + candidate callers (rg / regex, cap=40)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#bbf7d0;strokeColor=#15803d;strokeWidth=1.2;fontColor=#14532d;arcSize=20;" vertex="1" parent="1">
+      <mxGeometry x="330" y="344" width="255" height="44" as="geometry" />
+    </mxCell>
+    <mxCell id="ctx_ctags" value="&lt;b&gt;Universal Ctags&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;Repo-wide JSON symbol index&lt;br&gt;definitions • scopes • lines&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=1.5;fontColor=#0c4a6e;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="615" y="250" width="225" height="80" as="geometry" />
+    </mxCell>
+    <mxCell id="ctx_graph" value="&lt;b&gt;NetworkX Code Graph&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;DiGraph (files + symbols)&lt;br&gt;• defines / imports / calls&lt;br&gt;• blast radius (2-hop BFS)&lt;br&gt;• PageRank hub centrality&lt;br&gt;• simple_cycles &amp;amp; coupling&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ede9fe;strokeColor=#7c3aed;strokeWidth=1.5;fontColor=#4c1d95;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="880" y="246" width="220" height="122" as="geometry" />
+    </mxCell>
+    <mxCell id="ctx_builder" value="&lt;b&gt;ContextBuilder&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;Per-agent budgeted slices&lt;br&gt;(default 28,000 chars)&lt;br&gt;Diff 55% • Semgrep 15%&lt;br&gt;AST 15% • Graph 12%&lt;br&gt;Ctags 8%&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e2e8f0;strokeColor=#475569;strokeWidth=1.5;fontColor=#0f172a;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="1135" y="246" width="190" height="122" as="geometry" />
+    </mxCell>
+    <mxCell id="grp_agents" value="2. Parallel Specialist Agents  (asyncio.gather)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#94a3b8;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontStyle=1;fontSize=12;fontColor=#334155;arcSize=4;" vertex="1" parent="1">
+      <mxGeometry x="40" y="440" width="1320" height="148" as="geometry" />
+    </mxCell>
+    <mxCell id="ag_logic" value="&lt;b&gt;Logic Agent&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;bugs • edge cases • None checks&lt;br&gt;off-by-one • swallowed errors&lt;br&gt;&lt;i&gt;all Semgrep + AST calls + graph&lt;/i&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;strokeWidth=1.5;fontColor=#1e3a8a;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="75" y="478" width="285" height="86" as="geometry" />
+    </mxCell>
+    <mxCell id="ag_perf" value="&lt;b&gt;Performance Agent&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;O(n²) loops • N+1 • blocking I/O&lt;br&gt;AWAIT_IN_LOOP • hot-path hubs&lt;br&gt;&lt;i&gt;perf Semgrep + loop cues + graph&lt;/i&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#d97706;strokeWidth=1.5;fontColor=#78350f;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="390" y="478" width="285" height="86" as="geometry" />
+    </mxCell>
+    <mxCell id="ag_sec" value="&lt;b&gt;Security Agent&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;SQLi • CMDi • secrets • traversal&lt;br&gt;weak crypto • auth • SSRF&lt;br&gt;&lt;i&gt;CWE/OWASP Semgrep + AST calls&lt;/i&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fee2e2;strokeColor=#dc2626;strokeWidth=1.5;fontColor=#7f1d1d;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="705" y="478" width="285" height="86" as="geometry" />
+    </mxCell>
+    <mxCell id="ag_arch" value="&lt;b&gt;Architectural Agent&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;cycles • coupling • breaking APIs&lt;br&gt;modularity • layering • DRY&lt;br&gt;&lt;i&gt;imports + cross-repo Ctags + PageRank&lt;/i&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ede9fe;strokeColor=#7c3aed;strokeWidth=1.5;fontColor=#4c1d95;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="1020" y="478" width="285" height="86" as="geometry" />
+    </mxCell>
+    <mxCell id="litellm_box" value="&lt;b&gt;LiteLLM Router&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;Anthropic • OpenAI • Gemini • Ollama&lt;br&gt;• per-agent models &amp;amp; fallbacks&lt;br&gt;• retries &amp;amp; max_tokens guard (16,384)&lt;br&gt;• JSON schema validation &amp;amp; repair&lt;br&gt;• preserves failed-call metrics&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=1.5;fontColor=#14532d;arcSize=10;" vertex="1" parent="1">
+      <mxGeometry x="40" y="622" width="285" height="156" as="geometry" />
+    </mxCell>
+    <mxCell id="grp_filter" value="3. Two-Stage Deduplication &amp;amp; Filtering" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#94a3b8;strokeWidth=1.5;verticalAlign=top;align=right;spacingRight=14;spacingTop=6;fontStyle=1;fontSize=12;fontColor=#334155;arcSize=6;" vertex="1" parent="1">
+      <mxGeometry x="360" y="622" width="630" height="156" as="geometry" />
+    </mxCell>
+    <mxCell id="dedup_box" value="&lt;b&gt;Deterministic Dedup&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;Zero LLM tokens&lt;br&gt;• same file/side • ±3 line range&lt;br&gt;• shared Semgrep rule • identical fix&lt;br&gt;• text similarity + consensus boost&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffedd5;strokeColor=#ea580c;strokeWidth=1.5;fontColor=#7c2d12;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="385" y="662" width="265" height="96" as="geometry" />
+    </mxCell>
+    <mxCell id="filter_box" value="&lt;b&gt;Final Filter &amp;amp; Critic Agent&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;Pydantic FilterReport&lt;br&gt;• drops false positives &amp;amp; nitpicks&lt;br&gt;• semantic duplicate merging&lt;br&gt;• validates severity &amp;amp; fixes&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fce7f3;strokeColor=#db2777;strokeWidth=1.5;fontColor=#831843;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="695" y="662" width="270" height="96" as="geometry" />
+    </mxCell>
+    <mxCell id="metrics_box" value="&lt;b&gt;Metrics &amp;amp; Telemetry&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;ReviewMetrics (Pydantic)&lt;br&gt;• prompt / completion / cached tokens&lt;br&gt;• cost USD (litellm.completion_cost)&lt;br&gt;• latency &amp;amp; parallel speedup ratio&lt;br&gt;• funnel: raw → dedup → filter → posted&lt;br&gt;• context stats • retries • agent errors&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.5;fontColor=#0f172a;arcSize=10;" vertex="1" parent="1">
+      <mxGeometry x="1025" y="622" width="335" height="156" as="geometry" />
+    </mxCell>
+    <mxCell id="grp_out" value="4. Output &amp;amp; Reporting  (Hunk-Validated GitHub PR Review)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#94a3b8;strokeWidth=1.5;verticalAlign=top;align=right;spacingRight=14;spacingTop=6;fontStyle=1;fontSize=12;fontColor=#334155;arcSize=4;" vertex="1" parent="1">
+      <mxGeometry x="40" y="846" width="1320" height="126" as="geometry" />
+    </mxCell>
+    <mxCell id="out_val" value="&lt;b&gt;Diff Hunk Validator&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;Checks path, line, side &amp;amp; ranges&lt;br&gt;avoids GitHub HTTP 422&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e0e7ff;strokeColor=#4f46e5;strokeWidth=1.5;fontColor=#312e81;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="390" y="884" width="285" height="68" as="geometry" />
+    </mxCell>
+    <mxCell id="out_inline" value="&lt;b&gt;Inline PR Comments&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;Severity • evidence • Semgrep rule&lt;br&gt;native GitHub suggestion blocks&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#16a34a;strokeWidth=1.5;fontColor=#14532d;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="75" y="884" width="285" height="68" as="geometry" />
+    </mxCell>
+    <mxCell id="out_summary" value="&lt;b&gt;PR Summary &amp;amp; Dashboard&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;Out-of-diff findings • metrics table&lt;br&gt;context warnings • agent errors&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;strokeWidth=1.5;fontColor=#1e3a8a;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="725" y="884" width="285" height="68" as="geometry" />
+    </mxCell>
+    <mxCell id="out_artifacts" value="&lt;b&gt;CLI &amp;amp; CI Artifacts&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;&quot;&gt;Rich terminal • Step Summary&lt;br&gt;review-report.json • review-summary.md&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.5;fontColor=#0f172a;arcSize=12;" vertex="1" parent="1">
+      <mxGeometry x="1060" y="884" width="265" height="68" as="geometry" />
+    </mxCell>
+    <mxCell id="e_gh_cli" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#475569;strokeWidth=1.5;endArrow=classic;" edge="1" source="src_gh" target="diff_parser" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        </mxGeometry>
+    </mxCell>
+    <mxCell id="e_cli_diff" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#475569;strokeWidth=1.5;endArrow=classic;" edge="1" source="src_cli" target="diff_parser" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="e_cfg_ctx" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#64748b;strokeWidth=1.2;dashed=1;endArrow=classic;" edge="1" source="config_box" target="ctx_builder" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        </mxGeometry>
+    </mxCell>
+    <mxCell id="e_diff_ctx" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#4f46e5;strokeWidth=1.6;endArrow=classic;exitX=0.5;exitY=1;entryX=0.3485;entryY=0;" edge="1" source="diff_parser" target="grp_ctx" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        </mxGeometry>
+    </mxCell>
+    <mxCell id="e_ts_nb" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#15803d;strokeWidth=1.3;endArrow=classic;startArrow=classic;" edge="1" source="ctx_ts" target="ctx_neighbors" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="e_sg_gr" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#d97706;strokeWidth=1.4;endArrow=classic;" edge="1" source="ctx_semgrep" target="ctx_graph" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="187" y="232" />
+          <mxPoint x="940" y="232" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="e_ts_gr" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#16a34a;strokeWidth=1.4;endArrow=classic;" edge="1" source="ctx_ts" target="ctx_graph" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="585" y="236" />
+          <mxPoint x="910" y="236" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="e_ct_gr" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#0284c7;strokeWidth=1.4;endArrow=classic;" edge="1" source="ctx_ctags" target="ctx_graph" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="e_gr_bd" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#7c3aed;strokeWidth=1.6;endArrow=classic;" edge="1" source="ctx_graph" target="ctx_builder" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="e_bd_logic" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#475569;strokeWidth=1.4;endArrow=classic;exitX=0.5;exitY=1;entryX=0.9015;entryY=0;fontSize=11;fontColor=#475569;labelBackgroundColor=#ffffff;" edge="1" source="ctx_builder" target="grp_agents" parent="1" value="per-agent context slices">
+      <mxGeometry relative="1" as="geometry">
+        </mxGeometry>
+    </mxCell>
+    <mxCell id="e_logic_dd" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#475569;strokeWidth=1.4;endArrow=classic;exitX=0.3614;exitY=1;entryX=0.5;entryY=0;fontSize=11;fontColor=#475569;labelBackgroundColor=#ffffff;" edge="1" source="grp_agents" target="dedup_box" parent="1" value="raw findings">
+      <mxGeometry relative="1" as="geometry">
+        </mxGeometry>
+    </mxCell>
+    <mxCell id="e_dd_flt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#ea580c;strokeWidth=1.8;endArrow=classic;" edge="1" source="dedup_box" target="filter_box" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="e_llm_ag" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#16a34a;strokeWidth=1.3;dashed=1;endArrow=classic;startArrow=classic;" edge="1" source="litellm_box" target="grp_agents" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="160" y="588" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="e_llm_flt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#16a34a;strokeWidth=1.3;dashed=1;endArrow=classic;startArrow=classic;entryX=0.25;entryY=1;" edge="1" source="litellm_box" target="filter_box" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="182" y="794" />
+          <mxPoint x="762" y="794" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="e_flt_met" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#475569;strokeWidth=1.3;dashed=1;endArrow=classic;" edge="1" source="filter_box" target="metrics_box" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="e_flt_val" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#db2777;strokeWidth=1.8;endArrow=classic;exitX=0.75;exitY=1;entryX=0.5;entryY=0;" edge="1" source="filter_box" target="out_val" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="898" y="816" />
+          <mxPoint x="532" y="816" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="e_val_in" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#16a34a;strokeWidth=1.6;endArrow=classic;fontSize=11;fontColor=#475569;labelBackgroundColor=#ffffff;" edge="1" source="out_val" target="out_inline" parent="1" value="">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="e_in_sum" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#2563eb;strokeWidth=1.4;endArrow=classic;fontSize=11;fontColor=#475569;labelBackgroundColor=#ffffff;" edge="1" source="out_val" target="out_summary" parent="1" value="">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="e_met_sum" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#475569;strokeWidth=1.4;dashed=1;endArrow=classic;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" source="metrics_box" target="out_summary" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1192" y="832" />
+          <mxPoint x="867" y="832" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="e_sum_art" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#475569;strokeWidth=1.4;endArrow=classic;" edge="1" source="out_summary" target="out_artifacts" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+  </root>
+</mxGraphModel>

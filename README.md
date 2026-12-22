@@ -4,6 +4,13 @@ A modular, Python-based multi-agent AI code review component for GitHub pull req
 
 ## Architecture
 
+![ai-code-review architecture: context pipeline, four parallel specialist agents, deduplication and filtering, and GitHub PR output](docs/architecture.drawio.svg)
+
+The diagram source is [`docs/architecture.drawio`](docs/architecture.drawio).
+
+<details>
+<summary>Text version</summary>
+
 ```text
 GitHub PR / Local Git Diff
         │
@@ -30,6 +37,8 @@ GitHub PR / Local Git Diff
                            ▼
       GitHub PR Inline Comments + Suggestion Blocks + Metrics Dashboard
 ```
+
+</details>
 
 ## Context Sent to Each Agent
 
