@@ -127,7 +127,7 @@ Add `--dry-run` to preview the generated inline comments and metrics dashboard w
 
 This repo includes a reusable composite action at [`action.yml`](action.yml) and a workflow at [`.github/workflows/ai-code-review.yml`](.github/workflows/ai-code-review.yml) that runs on every non-draft pull request targeting `main`.
 
-#### Option A: Repo is public (or in the same GitHub Org with Actions access enabled)
+Add this workflow to your repository as `.github/workflows/ai-code-review.yml`:
 
 ```yaml
 name: AI Code Review
@@ -163,41 +163,18 @@ jobs:
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
 ```
 
-#### Option B: Both repos are private under a personal account
-
-Check out the target PR repo into `target/` and `rcbassil/ai-code-review` into `ai-code-review/` using a read-only token secret (`AI_REVIEW_REPO_TOKEN`), then call `uses: ./ai-code-review` with `repo-root: target`:
-
-```yaml
-      - name: Checkout target PR repository
-        uses: actions/checkout@v4
-        with:
-          path: target
-          fetch-depth: 0
-
-      - name: Checkout ai-code-review action
-        uses: actions/checkout@v4
-        with:
-          repository: rcbassil/ai-code-review
-          path: ai-code-review
-          token: ${{ secrets.AI_REVIEW_REPO_TOKEN }}
-
-      - name: Run AI Code Review
-        uses: ./ai-code-review
-        with:
-          repo-root: target
-          model: ${{ vars.AI_REVIEW_MODEL }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
-          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
-```
-
 Required secrets in the target repository (**Settings → Secrets and variables → Actions**):
 - At least one LLM provider key matching your model (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY`).
-- `AI_REVIEW_REPO_TOKEN` (only for Option B while `ai-code-review` is private) — a fine-grained PAT with **Contents: Read** access to `rcbassil/ai-code-review`.
 - Optional variable `AI_REVIEW_MODEL` to override the default model without editing the workflow.
 
 Model precedence: the `model` input (or `AI_REVIEW_MODEL`), then `models.default` in your config file, then the built-in default.
+
+## Before you use it
+
+- **Your code leaves your repository.** The diff, related symbol and file names, and static analysis results are sent to the model provider you configure. Check that this is allowed for your code.
+- **You pay for the model calls.** Each run uses your provider key, and large diffs take more calls.
+- **`@main` changes over time.** It runs with your keys, so pin the action to a commit SHA if you want to review updates before taking them.
+- **AI reviews miss things and can be wrong.** Treat them as an addition to human review.
 
 ## API keys when sharing this action
 
@@ -229,3 +206,7 @@ With `github.update_existing_summary` (default `true`), a later run edits the ex
 uv run pytest
 uv run ruff check src tests
 ```
+
+## License
+
+[Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
