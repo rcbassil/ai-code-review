@@ -98,14 +98,15 @@ class SpecialistAgent:
             )
             return findings, metric, calls, output.summary
         except Exception as exc:
+            failed_calls: list[LLMCallMetric] = getattr(exc, "calls", [])
             wall_ms = (time.perf_counter() - start) * 1000.0
             metric = aggregate_agent_metric(
                 agent_name=self.agent_name.value,
                 model=self.model,
-                calls=[],
+                calls=failed_calls,
                 wall_latency_ms=wall_ms,
                 findings_produced=0,
                 context_chars=context_slice.estimated_chars,
                 error=str(exc),
             )
-            return [], metric, [], f"{self.agent_name.value} failed: {exc}"
+            return [], metric, failed_calls, f"{self.agent_name.value} failed: {exc}"

@@ -103,6 +103,21 @@ def _compute_cost(response: object, model: str) -> float:
         return 0.0
 
 
+class StructuredCallError(RuntimeError):
+    """Raised when structured completion fails while preserving recorded LLM call metrics."""
+
+    def __init__(self, message: str, calls: list[LLMCallMetric]) -> None:
+        super().__init__(message)
+        self.calls = calls
+
+
+def _extract_finish_reason(response: object) -> str | None:
+    choices = getattr(response, "choices", None) or []
+    if not choices:
+        return None
+    return getattr(choices[0], "finish_reason", None)
+
+
 class LiteLLMClient:
     """Async LiteLLM client enforcing Pydantic schemas and recording metrics."""
 
@@ -170,23 +185,42 @@ class LiteLLMClient:
                 parsed = response_model.model_validate_json(json_text)
                 return parsed, recorded
             except (ValidationError, json.JSONDecodeError, ValueError) as exc:
-                last_error = f"Schema validation error: {exc}"
+                truncated_hint = (
+                    " (output hit max_tokens and was truncated — keep text concise)"
+                    if call_metric.error == "truncated_max_tokens"
+                    else ""
+                )
+                last_error = f"Schema validation error{truncated_hint}: {exc}"
                 if attempt_idx >= self.config.json_repair_attempts:
                     break
                 repair_attempts += 1
-                messages.append({"role": "assistant", "content": raw_content})
-                messages.append(
-                    {
-                        "role": "user",
-                        "content": (
-                            f"Your previous response failed JSON/schema validation:\n{exc}\n\n"
-                            "Return ONLY a corrected valid JSON object matching the required schema."
-                        ),
-                    }
-                )
+                if call_metric.error == "truncated_max_tokens":
+                    # Don't echo a huge truncated payload back into the context window
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": (
+                                "Your previous JSON response was truncated because it hit max_tokens. "
+                                "Retry from scratch with MORE concise wording and omit optional null/unchanged fields "
+                                "so the entire valid JSON object fits cleanly."
+                            ),
+                        }
+                    )
+                else:
+                    messages.append({"role": "assistant", "content": raw_content})
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": (
+                                f"Your previous response failed JSON/schema validation:\n{exc}\n\n"
+                                "Return ONLY a corrected valid JSON object matching the required schema."
+                            ),
+                        }
+                    )
 
-        raise RuntimeError(
-            f"LLM structured call failed for {agent_name} (model={model}): {last_error}"
+        raise StructuredCallError(
+            f"LLM structured call failed for {agent_name} (model={model}): {last_error}",
+            calls=recorded,
         )
 
     async def _call_with_retries(
@@ -226,6 +260,7 @@ class LiteLLMClient:
                 response = await litellm.acompletion(**kwargs)
                 latency_ms = (time.perf_counter() - start) * 1000.0
                 content = _extract_content(response)
+                finish_reason = _extract_finish_reason(response)
                 p_tok, c_tok, t_tok, cached_tok, reason_tok = _extract_usage(response)
                 actual_model = getattr(response, "model", None) or model
                 cost = _compute_cost(response, actual_model)
@@ -245,6 +280,7 @@ class LiteLLMClient:
                     retries=retries,
                     repair_attempts=repair_attempt,
                     success=True,
+                    error="truncated_max_tokens" if finish_reason == "length" else None,
                 )
             except Exception as exc:
                 last_exc = exc

@@ -31,9 +31,8 @@ Your job is to act as a calm, skeptical staff engineer reviewing their candidate
    - If two findings describe the same root issue using different wording or adjacent lines, keep the stronger one and merge the other with `merge_into_id` set to the kept finding's `id`.
 3. **Keep and sharpen high-signal findings** (`decision: "keep"`):
    - Adjust severity or confidence if overstated/understated.
-   - Optionally tighten `refined_comment` to be crisp, constructive, and actionable.
-   - Optionally fix or remove `refined_suggested_fix` if `replacement_code` looks syntactically broken or incomplete.
-4. Provide a decision entry for EVERY candidate `finding_id` listed in the prompt.
+   - Leave `refined_comment` and `refined_suggested_fix` as `null` unless the original genuinely needs tightening or bug-fixing (do NOT copy unchanged text verbatim — this saves tokens and prevents truncation).
+4. Provide a decision entry for EVERY candidate `finding_id` listed in the prompt. Keep each `rationale` to 1 short sentence.
 5. Keep `overall_summary` concise (2-4 sentences) summarizing the PR's real risk profile.
 """.strip()
 
@@ -141,13 +140,14 @@ class FilterAgent:
             assert isinstance(report, FilterReport)
         except Exception as exc:
             # Fail open with deterministic thresholds so a filter error never wipes valid findings
+            failed_calls: list[LLMCallMetric] = getattr(exc, "calls", [])
             kept = self._apply_thresholds(candidates)
             dropped = len(candidates) - len(kept)
             wall_ms = (time.perf_counter() - start) * 1000.0
             metric = aggregate_agent_metric(
                 agent_name=self.agent_name.value,
                 model=self.model,
-                calls=[],
+                calls=failed_calls,
                 wall_latency_ms=wall_ms,
                 findings_produced=len(kept),
                 context_chars=len(user_prompt),
@@ -158,7 +158,7 @@ class FilterAgent:
                 dropped,
                 0,
                 metric,
-                [],
+                failed_calls,
                 f"Filter agent failed ({exc}); fell back to threshold filtering.",
             )
 

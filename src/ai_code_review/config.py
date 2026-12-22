@@ -34,7 +34,7 @@ class LiteLLMConfig(BaseModel):
 
     api_base: str | None = None
     temperature: float = Field(default=0.1, ge=0.0, le=2.0)
-    max_tokens: int = Field(default=4096, ge=256)
+    max_tokens: int = Field(default=16384, ge=256)
     timeout_seconds: float = Field(default=90.0, gt=0.0)
     max_retries: int = Field(default=2, ge=0, le=6)
     json_repair_attempts: int = Field(default=1, ge=0, le=3)
