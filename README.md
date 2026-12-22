@@ -2,6 +2,17 @@
 
 A modular, Python-based multi-agent AI code review component for GitHub pull requests (similar to Claude Code Review), managed with **`uv`**.
 
+## What It Does
+
+`ai-code-review` reviews a code change and reports the problems it finds. Point it at a GitHub pull request or a local git diff and it:
+
+1. **Gathers context** about the change: static analysis hits on the changed files, the functions and classes the diff touches, and how they connect to the rest of the repository (callers, callees, imports).
+2. **Runs four specialist LLM agents in parallel**, each looking for one kind of problem: logic bugs, performance, security, and architecture.
+3. **Removes duplicates and noise**, first with deterministic rules and then with a final critic agent that drops false positives and nitpicks.
+4. **Reports the results**. On a pull request, findings become inline comments, with one-click suggested fixes where possible, plus a summary with token, cost, and latency metrics. On a local diff, they are printed in the terminal and can be saved as JSON or Markdown.
+
+You can run it as a CLI (`ai-review`) or as a GitHub Action, with any model that LiteLLM supports. By default it posts its review as a comment, so it neither approves a pull request nor blocks it.
+
 ## Architecture
 
 ![ai-code-review architecture: context pipeline, four parallel specialist agents, deduplication and filtering, and GitHub PR output](docs/architecture.drawio.svg)
