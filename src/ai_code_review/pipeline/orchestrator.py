@@ -25,9 +25,18 @@ from ai_code_review.llm import LiteLLMClient, MockLLMClient
 from ai_code_review.metrics import build_review_metrics, merge_agent_metrics
 from ai_code_review.models.context import ReviewContext
 from ai_code_review.models.diff import PullRequestDiff
-from ai_code_review.models.findings import DeduplicationGroup, ReviewFinding
+from ai_code_review.models.findings import (
+    DeduplicationGroup,
+    FindingDecision,
+    ReviewFinding,
+)
 from ai_code_review.models.github import ReviewPayload
 from ai_code_review.models.metrics import AgentMetric, LLMCallMetric, ReviewMetrics
+from ai_code_review.pipeline.decision_log import (
+    FilterTrace,
+    build_filter_decisions,
+    log_decisions,
+)
 from ai_code_review.pipeline.dedup import deduplicate_findings
 
 
@@ -48,6 +57,7 @@ class ReviewResult(BaseModel):
     context: ReviewContext
     metrics: ReviewMetrics
     incomplete_reasons: list[str] = Field(default_factory=list)
+    filter_decisions: list[FindingDecision] = Field(default_factory=list)
 
     @property
     def incomplete(self) -> bool:
@@ -165,9 +175,11 @@ class ReviewPipeline:
         for finding in deduped_findings:
             grouped.setdefault(batch_of[finding.id], []).append(finding)
 
+        traces: dict[str, FilterTrace] = {}
+
         async def _filter(batch: PullRequestDiff, candidates: list[ReviewFinding]):
             async with limit:
-                return await filter_agent.filter_findings(batch, context, candidates)
+                return await filter_agent.filter_findings(batch, context, candidates, traces)
 
         filter_jobs = [(batches[i], c) for i, c in sorted(grouped.items())] or [(pr_diff, [])]
         filter_results = await asyncio.gather(*(_filter(b, c) for b, c in filter_jobs))
@@ -191,6 +203,10 @@ class ReviewPipeline:
         final_findings = filter_agent.apply_thresholds(survivors)
         filter_dropped += len(survivors) - len(final_findings)
         agent_metrics.append(merge_agent_metrics(filter_metrics))
+        decisions = build_filter_decisions(
+            deduped_findings, traces, final_findings, self.config.filter
+        )
+        log_decisions(raw_findings, dedup_groups, decisions)
         filter_summary = "\n\n".join(filter_summaries)
 
         # Summaries from a run with no working agent must not read as a clean result
@@ -243,6 +259,7 @@ class ReviewPipeline:
             context=context,
             metrics=metrics,
             incomplete_reasons=incomplete,
+            filter_decisions=decisions,
         )
 
     def _coverage_gaps(

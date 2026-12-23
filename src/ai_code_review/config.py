@@ -115,6 +115,8 @@ class GitHubConfig(BaseModel):
 class ReviewConfig(BaseModel):
     """Root configuration model for an AI code review run."""
 
+    # debug also logs titles, evidence and reasons, which can quote code
+    log_level: Literal["info", "debug"] = "info"
     models: AgentModelsConfig = Field(default_factory=AgentModelsConfig)
     litellm: LiteLLMConfig = Field(default_factory=LiteLLMConfig)
     context: ContextConfig = Field(default_factory=ContextConfig)
@@ -158,6 +160,9 @@ def load_config(config_path: str | Path | None = None) -> ReviewConfig:
     # Environment variables; AI_REVIEW_MODEL, when non-empty, overrides the config file
     if env_model := os.getenv("AI_REVIEW_MODEL"):
         config.models.default = env_model
+    env_level = os.getenv("AI_REVIEW_LOG_LEVEL", "").lower()
+    if env_level in ("info", "debug"):
+        config.log_level = env_level
     if env_api_base := os.getenv("AI_REVIEW_API_BASE"):
         config.litellm.api_base = env_api_base
     if not config.github.token:

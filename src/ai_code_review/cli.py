@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Annotated
@@ -40,6 +42,16 @@ def _load_github_event_pr() -> tuple[str | None, int | None]:
         return repo, int(pr_num) if pr_num is not None else None
     except Exception:
         return None, None
+
+
+def _configure_logging(level: str) -> None:
+    """Show this package's decision log without turning on third-party debug output."""
+    logger = logging.getLogger("ai_code_review")
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    logger.handlers = [handler]
+    logger.setLevel(level.upper())
+    logger.propagate = False
 
 
 def _report_incomplete(reasons: list[str]) -> None:
@@ -79,6 +91,7 @@ def review_local(
 ) -> None:
     """Run the full multi-agent AI code review pipeline against a local git diff."""
     cfg = load_config(config_path)
+    _configure_logging(cfg.log_level)
     if model:
         cfg.models.default = model
     if mock_llm:
@@ -158,6 +171,7 @@ def review_pr(
 ) -> None:
     """Fetch a GitHub PR diff, run multi-agent review, and post inline comments + metrics."""
     cfg = load_config(config_path)
+    _configure_logging(cfg.log_level)
     if model:
         cfg.models.default = model
     if dry_run:

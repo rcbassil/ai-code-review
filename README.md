@@ -240,6 +240,26 @@ Safeguards in `replace` mode:
 
 Set `github.update_existing_summary: false` to leave earlier reviews untouched and always post a new one.
 
+## Logs
+
+Every run logs one line per finding: what each agent found, what deduplication merged and by which rule, and whether the filter kept, merged or dropped it. The JSON report lists the same outcomes under `filter_decisions`.
+
+```text
+[found] 3f9a1c2b7d security_agent app/db.py:12 severity=critical confidence=0.95
+[dedup] 8b21e0f4aa merged into 3f9a1c2b7d rule=identical_suggested_fix
+[filter] 3f9a1c2b7d keep app/db.py:12 severity=critical rule=filter_agent
+```
+
+Decision logs are not in `v0.1.0`; they need a later version. For titles, evidence and the filter's reasons, set `log_level: debug` in your config file, or set the variable on the action step:
+
+```yaml
+      - uses: rcbassil/ai-code-review@v0.1.0
+        env:
+          AI_REVIEW_LOG_LEVEL: debug
+```
+
+Debug logs can quote your code and describe unfixed vulnerabilities. In a public repository, others can read Actions logs. The JSON report, uploaded as a workflow artifact, includes this detail at either level.
+
 ## Development
 
 ```bash

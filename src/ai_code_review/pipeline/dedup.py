@@ -160,6 +160,7 @@ def deduplicate_findings(
                     line=matched_canonical.line,
                 )
             groups[matched_canonical.id].merged_ids.append(candidate.id)
+            groups[matched_canonical.id].reasons[candidate.id] = matched_reason
         else:
             kept.append(candidate)
 
