@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Annotated
@@ -40,6 +42,16 @@ def _load_github_event_pr() -> tuple[str | None, int | None]:
         return repo, int(pr_num) if pr_num is not None else None
     except Exception:
         return None, None
+
+
+def _configure_logging(level: str) -> None:
+    """Show this package's decision log without turning on third-party debug output."""
+    logger = logging.getLogger("ai_code_review")
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    logger.handlers = [handler]
+    logger.setLevel(level.upper())
+    logger.propagate = False
 
 
 def _report_incomplete(reasons: list[str]) -> None:
@@ -79,6 +91,7 @@ def review_local(
 ) -> None:
     """Run the full multi-agent AI code review pipeline against a local git diff."""
     cfg = load_config(config_path)
+    _configure_logging(cfg.log_level)
     if model:
         cfg.models.default = model
     if mock_llm:
@@ -158,6 +171,7 @@ def review_pr(
 ) -> None:
     """Fetch a GitHub PR diff, run multi-agent review, and post inline comments + metrics."""
     cfg = load_config(config_path)
+    _configure_logging(cfg.log_level)
     if model:
         cfg.models.default = model
     if dry_run:
@@ -195,6 +209,7 @@ def review_pr(
             pr_num,
             result.review_payload,
             out_of_diff_count=len(result.out_of_diff_findings),
+            incomplete=result.incomplete,
         )
         result.metrics.github_post_ms = round((time.perf_counter() - post_start) * 1000.0, 2)
 
@@ -206,6 +221,13 @@ def review_pr(
                 f"{post_result.updated_comments_count} updated inline comments): "
                 f"{post_result.html_url}"
             )
+            if post_result.removed_comments_count or post_result.hidden_reviews_count:
+                console.print(
+                    f"Removed {post_result.removed_comments_count} old inline comments, "
+                    f"hid {post_result.hidden_reviews_count} old reviews."
+                )
+            if post_result.warning:
+                console.print(post_result.warning, style="yellow", markup=False)
         else:
             console.print(f"[yellow]Review not posted:[/yellow] {post_result.error}")
 

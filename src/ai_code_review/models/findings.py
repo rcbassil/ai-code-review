@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field, field_validator
@@ -141,6 +142,7 @@ class DeduplicationGroup(BaseModel):
     canonical_id: str
     merged_ids: list[str] = Field(default_factory=list)
     reason: str
+    reasons: dict[str, str] = Field(default_factory=dict)  # merged id -> rule
     path: str
     line: int
 
@@ -165,6 +167,22 @@ class FilterDecision(BaseModel):
     adjusted_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     refined_comment: str | None = None
     refined_suggested_fix: SuggestedFix | None = None
+
+
+class FindingDecision(BaseModel):
+    """Audit record of the final outcome for one deduplicated finding."""
+
+    finding_id: str
+    agent: AgentName
+    path: str
+    line: int
+    severity: Severity
+    confidence: float
+    title: str
+    outcome: Literal["keep", "merge", "drop"]
+    rule: str
+    merged_into: str | None = None
+    reason: str | None = None
 
 
 class FilterReport(BaseModel):

@@ -171,7 +171,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: rcbassil/ai-code-review@v0.1.0
+      - uses: rcbassil/ai-code-review@<version>
         with:
           repo-root: .
           model: ${{ vars.AI_REVIEW_MODEL }}
@@ -191,7 +191,7 @@ Model precedence: the `model` input (or `AI_REVIEW_MODEL`), then `models.default
 
 - **Your code leaves your repository.** The diff, related symbol and file names, and static analysis results are sent to the model provider you configure. Check that this is allowed for your code.
 - **You pay for the model calls.** Each run uses your provider key, and large diffs take more calls.
-- **The action runs with your keys.** The example pins a release tag, so new versions reach you only when you change it. Tags can be moved, so pin a commit SHA if you need a guarantee.
+- **The action runs with your keys.** Replace `<version>` in the examples with a tag from the [releases page](https://github.com/rcbassil/ai-code-review/releases), so new versions reach you only when you change it. Tags can be moved, so pin a commit SHA if you need a guarantee.
 - **AI reviews miss things and can be wrong.** Treat them as an addition to human review.
 
 ## API keys when sharing this action
@@ -216,7 +216,49 @@ The diff is split into batches that fit each agent's budget, and all four specia
 
 ## Reruns
 
-With `github.update_existing_summary` (default `true`), a later run edits the existing summary and matching inline comments, and posts only new findings. Comments for findings that no longer appear are left in place. Comments posted before this feature existed are not recognized and may be posted once more.
+`github.rerun_mode` controls what a later run does with the earlier review.
+
+| Mode | Behavior |
+| --- | --- |
+| `replace` (default) | Posts a fresh review, then deletes the old inline comments and hides the old summaries as outdated. GitHub does not allow deleting a submitted review. |
+| `update` | Edits the existing summary and matching inline comments, and posts only new findings. Comments for findings that no longer appear stay in place. |
+
+To use `update`, pass a config file to the action with `config:` containing:
+
+```yaml
+github:
+  rerun_mode: update
+```
+
+Safeguards in `replace` mode:
+
+- The new review is posted before anything is removed.
+- If the run is incomplete, nothing is removed, and only findings not already on the pull request are added.
+- Comments with replies are kept.
+- Only the bot's own comments carrying its hidden marker are deleted. Comments posted by versions without the marker must be removed by hand.
+- A finding the model does not report again is removed, even if the problem is still there.
+
+Set `github.update_existing_summary: false` to leave earlier reviews untouched and always post a new one.
+
+## Logs
+
+Every run logs one line per finding: what each agent found, what deduplication merged and by which rule, and whether the filter kept, merged or dropped it. The JSON report lists the same outcomes under `filter_decisions`.
+
+```text
+[found] 3f9a1c2b7d security_agent app/db.py:12 severity=critical confidence=0.95
+[dedup] 8b21e0f4aa merged into 3f9a1c2b7d rule=identical_suggested_fix
+[filter] 3f9a1c2b7d keep app/db.py:12 severity=critical rule=filter_agent
+```
+
+Decision logs need a release newer than the first one. For titles, evidence and the filter's reasons, set `log_level: debug` in your config file, or set the variable on the action step:
+
+```yaml
+      - uses: rcbassil/ai-code-review@<version>
+        env:
+          AI_REVIEW_LOG_LEVEL: debug
+```
+
+Debug logs can quote your code and describe unfixed vulnerabilities. In a public repository, others can read Actions logs. The JSON report, uploaded as a workflow artifact, includes this detail at either level.
 
 ## Development
 

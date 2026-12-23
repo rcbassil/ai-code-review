@@ -172,6 +172,7 @@ async def test_rerun_updates_summary_instead_of_posting_again() -> None:
 
     cfg = ReviewConfig()
     cfg.github.token = "test-token"
+    cfg.github.rerun_mode = "update"
     gh = GitHubClient(cfg.github, transport=httpx.MockTransport(handler))
 
     result = await gh.post_review(
@@ -191,3 +192,75 @@ def test_config_file_model_is_kept_unless_env_is_non_empty(tmp_path: Path, monke
     assert load_config(path).models.default == "openai/gpt-4.1"
     monkeypatch.setenv("AI_REVIEW_MODEL", "anthropic/other")
     assert load_config(path).models.default == "anthropic/other"
+
+
+def _replace_client(writes: list[str], post_status: int = 200) -> GitHubClient:
+    """A PR with one summary, two bot comments (one replied to) and a human's copy."""
+    bot = {"login": "github-actions[bot]"}
+    plain = _posted(_comment(10, "Missing None check"), 1, 10)
+    discussed = _posted(_comment(60, "Unclosed file handle"), 2, 60)
+    reply = {"id": 3, "in_reply_to_id": 2, "body": "why?", "user": {"login": "dev"}}
+    spoofed = {**plain, "id": 4, "user": {"login": "dev"}}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/user":
+            return httpx.Response(403)
+        if request.method == "GET" and path.endswith("/reviews"):
+            review = {"id": 7, "node_id": "R7", "body": SUMMARY_MARKER, "user": bot}
+            return httpx.Response(200, json=[review])
+        if request.method == "GET":
+            return httpx.Response(200, json=[plain, discussed, reply, spoofed])
+        writes.append(f"{request.method} {path}")
+        if path == "/graphql":
+            return httpx.Response(200, json={"data": {}})
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        body = json.loads(request.content)
+        writes.append(f"comments={len(body['comments'])}")
+        return httpx.Response(post_status, json={"id": 8})
+
+    cfg = ReviewConfig()
+    cfg.github.token = "test-token"
+    return GitHubClient(cfg.github, transport=httpx.MockTransport(handler))
+
+
+def _rerun_payload() -> ReviewPayload:
+    return ReviewPayload(
+        body=SUMMARY_MARKER,
+        comments=[_comment(10, "Missing None check"), _comment(60, "Unclosed file handle")],
+    )
+
+
+async def test_replace_posts_first_then_removes_only_undiscussed_bot_comments() -> None:
+    writes: list[str] = []
+
+    result = await _replace_client(writes).post_review("o/r", 1, _rerun_payload())
+
+    assert writes == [
+        "POST /repos/o/r/pulls/1/reviews",
+        "comments=1",  # the discussed finding is not repeated
+        "DELETE /repos/o/r/pulls/comments/1",
+        "POST /graphql",
+    ]
+    assert (result.removed_comments_count, result.hidden_reviews_count) == (1, 1)
+    assert result.warning is None
+
+
+async def test_replace_removes_nothing_when_the_run_is_incomplete() -> None:
+    writes: list[str] = []
+
+    await _replace_client(writes).post_review("o/r", 1, _rerun_payload(), incomplete=True)
+
+    assert writes == ["POST /repos/o/r/pulls/1/reviews", "comments=0"]
+
+
+async def test_replace_removes_nothing_when_posting_fails() -> None:
+    writes: list[str] = []
+
+    result = await _replace_client(writes, post_status=422).post_review(
+        "o/r", 1, _rerun_payload()
+    )
+
+    assert not result.posted
+    assert writes == ["POST /repos/o/r/pulls/1/reviews", "comments=1"]

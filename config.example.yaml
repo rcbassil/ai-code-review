@@ -1,6 +1,8 @@
 # Example configuration for ai-code-review
 # Route each agent to any LiteLLM-supported provider/model.
 
+log_level: info # debug also logs titles, evidence and reasons
+
 models:
   default: anthropic/claude-sonnet-5-5
   logic: anthropic/claude-sonnet-5-5
@@ -52,5 +54,6 @@ filter:
 github:
   review_event: COMMENT
   update_existing_summary: true
+  rerun_mode: replace # or update
   include_out_of_diff_in_summary: true
   dry_run: false

@@ -16,6 +16,7 @@ from ai_code_review.models.findings import (
     ReviewFinding,
 )
 from ai_code_review.models.metrics import AgentMetric, LLMCallMetric
+from ai_code_review.pipeline.decision_log import FilterTrace
 
 FILTER_SYSTEM_PROMPT = """
 You are the **Final Filter & Critic Agent** in a multi-agent AI code review system.
@@ -88,6 +89,7 @@ class FilterAgent:
         pr_diff: PullRequestDiff,
         context: ReviewContext,
         candidates: list[ReviewFinding],
+        traces: dict[str, FilterTrace] | None = None,
     ) -> tuple[list[ReviewFinding], int, int, AgentMetric, list[LLMCallMetric], str]:
         """Run AI filtering plus hard config thresholds.
 
@@ -203,6 +205,16 @@ class FilterAgent:
                     target.comment = dec.refined_comment
                 if dec.refined_suggested_fix is not None:
                     target.suggested_fix = dec.refined_suggested_fix
+
+        if traces is not None:
+            for fid, finding in by_id.items():
+                traces[fid] = FilterTrace(finding)
+            for dec in report.decisions:
+                if (trace := traces.get(dec.finding_id)) is None:
+                    continue
+                trace.decision = dec.decision
+                merged = dec.decision == FilterDecisionType.MERGE and dec.finding_id in dropped_ids
+                trace.merged_into = dec.merge_into_id if merged else None
 
         survivors = [f for fid, f in by_id.items() if fid not in dropped_ids]
         final_findings = self.apply_thresholds(survivors)

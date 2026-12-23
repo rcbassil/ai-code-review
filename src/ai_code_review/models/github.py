@@ -39,5 +39,8 @@ class PostedReviewResult(BaseModel):
     html_url: str | None = None
     inline_comments_count: int = 0
     updated_comments_count: int = 0
+    removed_comments_count: int = 0
+    hidden_reviews_count: int = 0
+    warning: str | None = None
     summary_only_findings_count: int = 0
     error: str | None = None

@@ -31,6 +31,10 @@ def _read_marker(body: str) -> dict | None:
         return None
 
 
+def has_marker(comment: dict) -> bool:
+    return _read_marker(comment.get("body") or "") is not None
+
+
 def is_own(item: dict, login: str) -> bool:
     """Only trust markers written by our own account, so others cannot mute findings."""
     return (item.get("user") or {}).get("login") == login
