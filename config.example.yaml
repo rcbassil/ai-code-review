@@ -52,5 +52,6 @@ filter:
 github:
   review_event: COMMENT
   update_existing_summary: true
+  rerun_mode: replace # or update
   include_out_of_diff_in_summary: true
   dry_run: false

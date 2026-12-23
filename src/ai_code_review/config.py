@@ -103,7 +103,10 @@ class GitHubConfig(BaseModel):
     pr_number: int | None = None
     review_event: Literal["COMMENT", "APPROVE", "REQUEST_CHANGES"] = "COMMENT"
     include_out_of_diff_in_summary: bool = True
+    # False leaves earlier reviews alone and always posts a new one
     update_existing_summary: bool = True
+    # How a rerun treats the earlier review: replace it, or edit it in place
+    rerun_mode: Literal["replace", "update"] = "replace"
     bot_login: str | None = None
     dry_run: bool = False
     request_timeout_seconds: float = 30.0

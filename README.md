@@ -216,7 +216,29 @@ The diff is split into batches that fit each agent's budget, and all four specia
 
 ## Reruns
 
-With `github.update_existing_summary` (default `true`), a later run edits the existing summary and matching inline comments, and posts only new findings. Comments for findings that no longer appear are left in place. Comments posted before this feature existed are not recognized and may be posted once more.
+`github.rerun_mode` controls what a later run does with the earlier review.
+
+| Mode | Behavior |
+| --- | --- |
+| `replace` (default) | Posts a fresh review, then deletes the old inline comments and hides the old summaries as outdated. GitHub does not allow deleting a submitted review. |
+| `update` | Edits the existing summary and matching inline comments, and posts only new findings. Comments for findings that no longer appear stay in place. |
+
+To use `update`, pass a config file to the action with `config:` containing:
+
+```yaml
+github:
+  rerun_mode: update
+```
+
+Safeguards in `replace` mode:
+
+- The new review is posted before anything is removed.
+- If the run is incomplete, nothing is removed, and only findings not already on the pull request are added.
+- Comments with replies are kept.
+- Only the bot's own comments carrying its hidden marker are deleted. Comments posted by versions without the marker must be removed by hand.
+- A finding the model does not report again is removed, even if the problem is still there.
+
+Set `github.update_existing_summary: false` to leave earlier reviews untouched and always post a new one.
 
 ## Development
 

@@ -6,7 +6,7 @@ import httpx
 
 from ai_code_review.config import GitHubConfig
 from ai_code_review.context.diff_parser import parse_file_patch, should_ignore_file
-from ai_code_review.github.sync import finding_marker, is_own, plan_comment_sync
+from ai_code_review.github.sync import finding_marker, has_marker, is_own, plan_comment_sync
 from ai_code_review.models.diff import ChangedFile, DiffSide, PullRequestDiff
 from ai_code_review.models.findings import ReviewFinding
 from ai_code_review.models.github import (
@@ -25,6 +25,13 @@ SEVERITY_BADGE = {
 }
 
 SUMMARY_MARKER = "<!-- ai-code-review-summary -->"
+FOLLOW_UP_BODY = "New findings since the last run. The summary above is updated."
+
+MINIMIZE_MUTATION = """
+mutation($id: ID!) {
+  minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { clientMutationId }
+}
+"""
 
 
 def format_inline_comment_body(finding: ReviewFinding) -> str:
@@ -331,6 +338,7 @@ class GitHubClient:
         pr_number: int,
         payload: ReviewPayload,
         out_of_diff_count: int = 0,
+        incomplete: bool = False,
     ) -> PostedReviewResult:
         """Submit a GitHub PR review containing inline comments and metrics summary."""
         if self.config.dry_run:
@@ -352,8 +360,37 @@ class GitHubClient:
                 existing_summary = None
                 new_comments = list(payload.comments)
                 updated = 0
+                old_reviews: list[dict] = []
+                old_comments: list[dict] = []
+                replace = self.config.rerun_mode == "replace"
 
-                if self.config.update_existing_summary:
+                if self.config.update_existing_summary and replace:
+                    login = await self._bot_login(client)
+                    reviews = await self._list_all(client, reviews_url)
+                    comments = await self._list_all(client, f"{repo_url}/pulls/{pr_number}/comments")
+                    own = [c for c in comments if is_own(c, login) and has_marker(c)]
+                    if incomplete:
+                        # Keep everything: a partial run must not erase earlier findings
+                        new_comments, _ = plan_comment_sync(payload.comments, own)
+                    else:
+                        replied = {c.get("in_reply_to_id") for c in comments}
+                        kept = [c for c in own if c["id"] in replied]
+                        old_comments = [
+                            c for c in own if c["id"] not in replied and not c.get("in_reply_to_id")
+                        ]
+                        # Do not repeat a finding that stays because it is being discussed
+                        new_comments, _ = plan_comment_sync(payload.comments, kept)
+                        old_reviews = [
+                            r
+                            for r in reviews
+                            if is_own(r, login)
+                            and (
+                                SUMMARY_MARKER in (r.get("body") or "")
+                                or r.get("body") == FOLLOW_UP_BODY
+                            )
+                        ]
+
+                elif self.config.update_existing_summary:
                     login = await self._bot_login(client)
                     reviews = await self._list_all(client, reviews_url)
                     existing_summary = next(
@@ -383,13 +420,18 @@ class GitHubClient:
                     )
                     resp.raise_for_status()
                     data = resp.json()
-                    review.body = "New findings since the last run. The summary above is updated."
+                    review.body = FOLLOW_UP_BODY
 
                 # A follow-up review is only needed for new comments or a non-comment verdict
                 if existing_summary is None or new_comments or payload.event != "COMMENT":
                     resp = await client.post(reviews_url, json=review.model_dump(exclude_none=True))
                     resp.raise_for_status()
                     data = data or resp.json()
+
+                # Remove the old review only after the new one is safely posted
+                removed, hidden, warning = await self._remove_previous(
+                    client, repo_url, old_comments, old_reviews
+                )
         except httpx.HTTPStatusError as exc:
             error = f"GitHub API {exc.response.status_code}: {exc.response.text[:500]}"
         except httpx.HTTPError as exc:
@@ -401,6 +443,9 @@ class GitHubClient:
                 html_url=data.get("html_url"),
                 inline_comments_count=len(new_comments),
                 updated_comments_count=updated,
+                removed_comments_count=removed,
+                hidden_reviews_count=hidden,
+                warning=warning,
                 summary_only_findings_count=out_of_diff_count,
             )
         return PostedReviewResult(
@@ -409,6 +454,50 @@ class GitHubClient:
             summary_only_findings_count=out_of_diff_count,
             error=error,
         )
+
+    @property
+    def _graphql_url(self) -> str:
+        # GitHub Enterprise serves REST at /api/v3 and GraphQL at /api/graphql
+        return f"{self.config.api_url.rstrip('/').removesuffix('/v3')}/graphql"
+
+    async def _remove_previous(
+        self,
+        client: httpx.AsyncClient,
+        repo_url: str,
+        comments: list[dict],
+        reviews: list[dict],
+    ) -> tuple[int, int, str | None]:
+        """Delete old inline comments and hide old summaries (reviews cannot be deleted).
+
+        Failures are reported, not raised: the new review is already posted.
+        """
+        removed = hidden = 0
+        errors: list[str] = []
+        for comment in comments:
+            try:
+                resp = await client.delete(f"{repo_url}/pulls/comments/{comment['id']}")
+                if resp.status_code != 404:
+                    resp.raise_for_status()
+                removed += 1
+            except httpx.HTTPError as exc:
+                errors.append(f"delete comment {comment['id']}: {exc}")
+        for review in reviews:
+            try:
+                resp = await client.post(
+                    self._graphql_url,
+                    json={"query": MINIMIZE_MUTATION, "variables": {"id": review["node_id"]}},
+                )
+                resp.raise_for_status()
+                if problems := resp.json().get("errors"):
+                    errors.append(f"hide review {review['id']}: {problems[0].get('message')}")
+                else:
+                    hidden += 1
+            except httpx.HTTPError as exc:
+                errors.append(f"hide review {review['id']}: {exc}")
+        warning = None
+        if errors:
+            warning = f"{len(errors)} old item(s) could not be removed. First: {errors[0][:300]}"
+        return removed, hidden, warning
 
     async def _bot_login(self, client: httpx.AsyncClient) -> str:
         """Login that owns this token's reviews (the Actions token cannot call /user)."""
