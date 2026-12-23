@@ -171,7 +171,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: rcbassil/ai-code-review@v0.1.0
+      - uses: rcbassil/ai-code-review@<version>
         with:
           repo-root: .
           model: ${{ vars.AI_REVIEW_MODEL }}
@@ -191,7 +191,7 @@ Model precedence: the `model` input (or `AI_REVIEW_MODEL`), then `models.default
 
 - **Your code leaves your repository.** The diff, related symbol and file names, and static analysis results are sent to the model provider you configure. Check that this is allowed for your code.
 - **You pay for the model calls.** Each run uses your provider key, and large diffs take more calls.
-- **The action runs with your keys.** The example pins a release tag, so new versions reach you only when you change it. Tags can be moved, so pin a commit SHA if you need a guarantee.
+- **The action runs with your keys.** Replace `<version>` in the examples with a tag from the [releases page](https://github.com/rcbassil/ai-code-review/releases), so new versions reach you only when you change it. Tags can be moved, so pin a commit SHA if you need a guarantee.
 - **AI reviews miss things and can be wrong.** Treat them as an addition to human review.
 
 ## API keys when sharing this action
@@ -250,10 +250,10 @@ Every run logs one line per finding: what each agent found, what deduplication m
 [filter] 3f9a1c2b7d keep app/db.py:12 severity=critical rule=filter_agent
 ```
 
-Decision logs are not in `v0.1.0`; they need a later version. For titles, evidence and the filter's reasons, set `log_level: debug` in your config file, or set the variable on the action step:
+Decision logs need a release newer than the first one. For titles, evidence and the filter's reasons, set `log_level: debug` in your config file, or set the variable on the action step:
 
 ```yaml
-      - uses: rcbassil/ai-code-review@v0.1.0
+      - uses: rcbassil/ai-code-review@<version>
         env:
           AI_REVIEW_LOG_LEVEL: debug
 ```
