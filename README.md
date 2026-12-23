@@ -13,6 +13,24 @@ A modular, Python-based multi-agent AI code review component for GitHub pull req
 
 You can run it as a CLI (`ai-review`) or as a GitHub Action, with any model that LiteLLM supports. By default it posts its review as a comment, so it neither approves a pull request nor blocks it.
 
+## Demo
+
+### Review summary and metrics
+
+![Review summary with a metrics dashboard showing tokens, cost, wall time and the findings funnel](docs/demo1.png)
+
+![Per-agent breakdown of model, latency, tokens, cost and findings, followed by context pipeline statistics](docs/demo2.png)
+
+### Inline comments with suggested fixes
+
+**Security:** SQL injection
+
+![Inline comment flagging SQL injection, with a suggested parameterized query](docs/demo3.png)
+
+**Architecture:** circular import
+
+![Inline comment flagging a circular import found through the code graph, with a suggested change](docs/demo5.png)
+
 ## Architecture
 
 ![ai-code-review architecture: context pipeline, four parallel specialist agents, deduplication and filtering, and GitHub PR output](docs/architecture.drawio.svg)
